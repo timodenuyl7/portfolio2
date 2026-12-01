@@ -1,4 +1,5 @@
 import { MenuScene } from "./scenes/MenuScene.js";
+import { LayoutScene } from "./scenes/LayoutScene.js";
 import { PubScene } from "./scenes/PubScene.js";
 
 const game = new Phaser.Game({
@@ -9,7 +10,7 @@ const game = new Phaser.Game({
   backgroundColor: "#26392e",
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   render: { antialias: true, pixelArt: false },
-  scene: [MenuScene, PubScene]
+  scene: [MenuScene, LayoutScene, PubScene]
 });
 
 window.addEventListener("beforeunload", () => game.destroy(true));

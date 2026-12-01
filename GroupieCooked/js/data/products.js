@@ -10,7 +10,7 @@ export const PRODUCTS = {
 };
 
 export const LEVELS = [
-  { title: "Pils & praat", drinks: ["pils"], snacks: [], customers: 6, startingOrders: 2, maxActiveOrders: 2, orderDelay: [12, 22], orderSize: 1, goal: 20 },
+  { title: "Pils & praat", drinks: ["pils"], snacks: [], customers: 6, startingOrders: 3, maxActiveOrders: 4, orderDelay: [12, 22], orderSize: 1, goal: 20 },
   { title: "Blond schuim", drinks: ["pils", "blond"], snacks: [], customers: 6, startingOrders: 2, maxActiveOrders: 2, orderDelay: [10, 18], orderSize: 1, goal: 20 },
   { title: "Speciaal van de tap", drinks: ["pils", "blond", "weizen", "tripel"], snacks: [], customers: 6, startingOrders: 2, maxActiveOrders: 3, orderDelay: [9, 16], orderSize: 2, goal: 20 },
   { title: "Een kleintje erbij", drinks: ["pils", "blond", "weizen", "tripel", "stroh"], snacks: [], customers: 9, startingOrders: 3, maxActiveOrders: 3, orderDelay: [8, 15], orderSize: 2, goal: 20 },

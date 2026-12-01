@@ -54,22 +54,30 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: "Georgia, serif", fontSize: "18px", fontStyle: "italic", color: "#f4c655"
     }).setOrigin(0.5);
     const play = this.add.rectangle(width / 2, 482, 250, 58, 0xe84f3b).setInteractive({ useHandCursor: true });
-    this.add.text(width / 2, 482, "OPEN DE KROEG", {
+    this.add.text(width / 2, 482, "BAR INDELEN", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "15px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 2
     }).setOrigin(0.5);
-    play.on("pointerdown", () => this.scene.start("pub", { level: this.level }));
+    play.on("pointerdown", () => this.scene.start("layout", { level: this.level }));
     const help = this.add.rectangle(width / 2 + 205, 482, 150, 58, 0x405444)
       .setStrokeStyle(1, 0x9ca981).setInteractive({ useHandCursor: true });
     this.add.text(width / 2 + 205, 482, "UITLEG", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "14px", fontStyle: "bold", color: "#f7eedc", letterSpacing: 2
     }).setOrigin(0.5);
     help.on("pointerdown", () => this.showHelp());
-    this.add.text(width / 2, 564, "WASD / PIJLTJES  ·  E INTERACTIE  ·  ESC PAUZE", {
+    this.add.text(width / 2, 564, "WASD / PIJLTJES = SCHERMRICHTING  ·  SPATIE INTERACTIE  ·  ESC PAUZE", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "11px", color: "#9ba99b", letterSpacing: 1
     }).setOrigin(0.5);
     this.add.text(width / 2, height - 33, "Een studentenkroeg op een drukke avond", {
       fontFamily: "Georgia, serif", fontSize: "14px", fontStyle: "italic", color: "#7f9182"
     }).setOrigin(0.5);
+    let introSeen = false;
+    try {
+      introSeen = sessionStorage.getItem("groupieCookedIntroSeen") === "1";
+      if (!introSeen) sessionStorage.setItem("groupieCookedIntroSeen", "1");
+    } catch (error) {
+      console.warn("Could not check whether the GroupieCooked introduction was already shown.", error);
+    }
+    if (!introSeen) this.time.delayedCall(0, () => this.showHelp());
   }
 
   showHelp() {
@@ -80,14 +88,14 @@ export class MenuScene extends Phaser.Scene {
     panel.add(this.add.text(width / 2, height / 2 - 135, "ZO WERKT DE BAR", {
       fontFamily: "Georgia, serif", fontSize: "32px", color: "#f7eedc"
     }).setOrigin(0.5));
-    panel.add(this.add.text(width / 2, height / 2 - 10,
-      "WASD / pijltjestoetsen   Lopen\nE   Bestelling opnemen en werkplek gebruiken\n\nPak het juiste glas bij de bon.\nTap tot het glas vol is en serveer aan het Lid.\n\nEsc   Pauzeren",
-      { fontFamily: "Trebuchet MS, sans-serif", fontSize: "16px", color: "#e4e6d9", align: "center", lineSpacing: 10 }
-    ).setOrigin(0.5));
-    const close = this.add.rectangle(width / 2, height / 2 + 150, 190, 48, 0xe84f3b)
+    panel.add(this.add.text(width / 2, height / 2 - 60,
+      "A/D of links/rechts   Scherm-links / scherm-rechts\nW/S of omhoog/omlaag   Scherm-omhoog / scherm-omlaag\nSpatie   Bestelling opnemen en werkplek gebruiken\n\nNeem een bestelling op om het drankje op het bierviltje te zien.\nJe kunt ook vooruit tappen: zet een biertje op het blad (12 plekken) of op de bar (1 plek).\nVooruit getapt bier blijft 1 minuut vers.\n\nMobiel: sleep de joystick om te lopen.\nEsc   Pauzeren",
+      { fontFamily: "Trebuchet MS, sans-serif", fontSize: "15px", color: "#e4e6d9", align: "center", lineSpacing: 6 }
+    ).setOrigin(0.5, 0));
+    const close = this.add.rectangle(width / 2, height / 2 + 170, 190, 48, 0xe84f3b)
       .setInteractive({ useHandCursor: true });
     panel.add(close);
-    panel.add(this.add.text(width / 2, height / 2 + 150, "BEGREPEN", {
+    panel.add(this.add.text(width / 2, height / 2 + 170, "BEGREPEN", {
       fontSize: "14px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 2
     }).setOrigin(0.5));
     close.on("pointerdown", () => panel.destroy(true));
