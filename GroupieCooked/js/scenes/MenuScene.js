@@ -5,6 +5,7 @@ export class MenuScene extends Phaser.Scene {
     super("menu");
     this.level = 0;
     this.deviceMode = null;
+    this.playerCount = 1;
   }
 
   create() {
@@ -12,7 +13,9 @@ export class MenuScene extends Phaser.Scene {
     this.deviceMode ??= this.sys.game.device.input.touch || window.matchMedia("(pointer: coarse)").matches
       ? "phone"
       : "laptop";
+    if (this.deviceMode === "phone") this.playerCount = 1;
     document.body.dataset.deviceMode = this.deviceMode;
+    this.scale.refresh();
     const g = this.add.graphics();
     g.fillGradientStyle(0x263c32, 0x263c32, 0x17241e, 0x17241e, 1);
     g.fillRect(0, 0, width, height);
@@ -58,7 +61,7 @@ export class MenuScene extends Phaser.Scene {
     this.add.text(width / 2, 397, LEVELS[this.level].title, {
       fontFamily: "Georgia, serif", fontSize: "18px", fontStyle: "italic", color: "#f4c655"
     }).setOrigin(0.5);
-    this.add.text(width / 2, 422, "KIES JE APPARAAT", {
+    this.add.text(width / 2, 414, "KIES JE APPARAAT", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 2
     }).setOrigin(0.5);
     this.deviceModeButtons = {};
@@ -66,9 +69,9 @@ export class MenuScene extends Phaser.Scene {
       { mode: "laptop", label: "LAPTOP", x: width / 2 - 82 },
       { mode: "phone", label: "TELEFOON", x: width / 2 + 82 }
     ].forEach(({ mode, label, x }) => {
-      const button = this.add.rectangle(x, 453, 148, 34, 0x405444)
+      const button = this.add.rectangle(x, 443, 148, 34, 0x405444)
         .setInteractive({ useHandCursor: true });
-      this.add.text(x, 453, label, {
+      this.add.text(x, 443, label, {
         fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold",
         color: "#f7eedc", letterSpacing: 1
       }).setOrigin(0.5);
@@ -76,22 +79,43 @@ export class MenuScene extends Phaser.Scene {
       this.deviceModeButtons[mode] = button;
     });
     this.updateDeviceModeButtons();
+    this.playerCountTitle = this.add.text(width / 2, 477, "LAPTOP: AANTAL SPELERS", {
+      fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 2
+    }).setOrigin(0.5);
+    this.playerCountButtons = {};
+    [
+      { count: 1, label: "1 SPELER", x: width / 2 - 82 },
+      { count: 2, label: "2 SPELERS", x: width / 2 + 82 }
+    ].forEach(({ count, label, x }) => {
+      const button = this.add.rectangle(x, 506, 148, 34, 0x405444)
+        .setInteractive({ useHandCursor: true });
+      const buttonLabel = this.add.text(x, 506, label, {
+        fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold",
+        color: "#f7eedc", letterSpacing: 1
+      }).setOrigin(0.5);
+      button.on("pointerdown", () => this.setPlayerCount(count));
+      this.playerCountButtons[count] = { button, label: buttonLabel };
+    });
+    this.updatePlayerCountButtons();
     const playX = width / 2 - 120;
     const helpX = width / 2 + 120;
-    const play = this.add.rectangle(playX, 526, 214, 54, 0xe84f3b).setInteractive({ useHandCursor: true });
-    this.add.text(playX, 526, "BAR INDELEN", {
+    const play = this.add.rectangle(playX, 567, 214, 54, 0xe84f3b).setInteractive({ useHandCursor: true });
+    this.add.text(playX, 567, "BAR INDELEN", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "15px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 2
     }).setOrigin(0.5);
-    play.on("pointerdown", () => this.scene.start("layout", { level: this.level, deviceMode: this.deviceMode }));
-    const help = this.add.rectangle(helpX, 526, 160, 54, 0x405444)
+    play.on("pointerdown", () => this.scene.start("layout", {
+      level: this.level, deviceMode: this.deviceMode, playerCount: this.playerCount
+    }));
+    const help = this.add.rectangle(helpX, 567, 160, 54, 0x405444)
       .setStrokeStyle(1, 0x9ca981).setInteractive({ useHandCursor: true });
-    this.add.text(helpX, 526, "UITLEG", {
+    this.add.text(helpX, 567, "UITLEG", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "14px", fontStyle: "bold", color: "#f7eedc", letterSpacing: 2
     }).setOrigin(0.5);
     help.on("pointerdown", () => this.showHelp());
-    this.add.text(width / 2, 592, "LAPTOP: WASD / PIJLTJES + SPATIE  ·  TELEFOON: JOYSTICK + BEDIEN  ·  ESC PAUZE", {
+    this.controlHint = this.add.text(width / 2, 623, "", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "11px", color: "#9ba99b", letterSpacing: 1
     }).setOrigin(0.5);
+    this.updateControlHint();
     this.add.text(width / 2, height - 33, "Een studentenkroeg op een drukke avond", {
       fontFamily: "Georgia, serif", fontSize: "14px", fontStyle: "italic", color: "#7f9182"
     }).setOrigin(0.5);
@@ -107,13 +131,40 @@ export class MenuScene extends Phaser.Scene {
 
   setDeviceMode(mode) {
     this.deviceMode = mode;
+    if (mode === "phone") this.playerCount = 1;
     document.body.dataset.deviceMode = mode;
     this.updateDeviceModeButtons();
+    this.updatePlayerCountButtons();
+    this.updateControlHint();
+    this.scale.refresh();
     if (mode === "phone" && window.screen.orientation?.lock) {
       window.screen.orientation.lock("landscape").catch((error) => {
         console.warn("Could not lock the phone orientation; rotate the device to landscape.", error);
       });
     }
+  }
+
+  setPlayerCount(count) {
+    if (this.deviceMode !== "laptop") return;
+    this.playerCount = count;
+    this.updatePlayerCountButtons();
+  }
+
+  updatePlayerCountButtons() {
+    const visible = this.deviceMode === "laptop";
+    this.playerCountTitle?.setVisible(visible);
+    Object.entries(this.playerCountButtons ?? {}).forEach(([count, entry]) => {
+      entry.button.setVisible(visible)
+        .setStrokeStyle(Number(count) === this.playerCount ? 2 : 1,
+          Number(count) === this.playerCount ? 0xf4c655 : 0x9ca981);
+      entry.label.setVisible(visible);
+    });
+  }
+
+  updateControlHint() {
+    this.controlHint?.setText(this.deviceMode === "phone"
+      ? "TELEFOON: HORIZONTAAL · JOYSTICK LINKS · BEDIEN RECHTS"
+      : "LAPTOP: 1P WASD / PIJLTJES + SPATIE · 2P WASD + SPATIE / PIJLTJES + ENTER");
   }
 
   updateDeviceModeButtons() {
@@ -131,7 +182,7 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: "Georgia, serif", fontSize: "32px", color: "#f7eedc"
     }).setOrigin(0.5));
     panel.add(this.add.text(width / 2, height / 2 - 60,
-      "DOEL: maak bestellingen compleet en vul de puzzel tot 20 stukken.\n\n1. Neem bij een wachtend Lid de bestelling op.\n2. Volg de bon: pak het juiste glas en tap het drankje.\n3. Serveer het bij hetzelfde Lid.\n\nSnelle service levert tot €3 fooi op. Na 35 seconden wordt een klant ongeduldig; de dienst loopt door.\n\nLAPTOP: WASD / pijltjes bewegen · spatie bedienen.\nTELEFOON: houd het scherm horizontaal · joystick links · BEDIEN rechts.",
+      "DOEL: maak bestellingen compleet en vul de puzzel tot 20 stukken.\n\n1. Neem bij een wachtend Lid de bestelling op.\n2. Volg de bon: pak het juiste glas en tap het drankje.\n3. Serveer het bij hetzelfde Lid.\n\nSnelle service levert tot €3 fooi op. Na 35 seconden wordt een klant ongeduldig; de dienst loopt door.\n\nLAPTOP 1 SPELER: WASD of pijltjes + spatie.\nLAPTOP 2 SPELERS: speler 1 WASD + spatie · speler 2 pijltjes + Enter.\nTELEFOON: houd het scherm horizontaal · joystick links · BEDIEN rechts.",
       { fontFamily: "Trebuchet MS, sans-serif", fontSize: "13px", color: "#e4e6d9", align: "center", lineSpacing: 4 }
     ).setOrigin(0.5, 0));
     const close = this.add.rectangle(width / 2, height / 2 + 170, 190, 48, 0xe84f3b)

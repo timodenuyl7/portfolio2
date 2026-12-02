@@ -39,10 +39,43 @@ body[data-device-mode="phone"] #game-container {
   touch-action: none;
 }
 body[data-device-mode="phone"] #game-container canvas {
-  width: 100%;
-  height: 100%;
+  width: 100% !important;
+  height: 100% !important;
   max-width: 100%;
   max-height: 100%;
+  margin: 0 !important;
+}
+body[data-device-mode="laptop"] .game-shell {
+  width: 100vw;
+  height: 100svh;
+  min-height: 0;
+  padding: 4px 8px;
+}
+body[data-device-mode="laptop"] .game-topline,
+body[data-device-mode="laptop"] .game-caption {
+  width: 100%;
+}
+body[data-device-mode="laptop"] .game-topline {
+  min-height: 22px;
+  margin-bottom: 4px;
+}
+body[data-device-mode="laptop"] #game-container {
+  width: min(100%, calc((100svh - 58px) * 14 / 9));
+  aspect-ratio: 14 / 9;
+  flex: 0 0 auto;
+  border: 0;
+  box-shadow: none;
+}
+body[data-device-mode="laptop"] .game-caption {
+  min-height: 22px;
+  font-size: 10px;
+}
+body[data-device-mode="laptop"] #game-container canvas {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0 !important;
 }
 @media (orientation: portrait) {
   body[data-device-mode="phone"] .game-shell { display: none; }

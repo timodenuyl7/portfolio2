@@ -2,6 +2,7 @@ export class Character {
   constructor(scene, options = {}) {
     this.scene = scene;
     this.isPlayer = Boolean(options.isPlayer);
+    this.gender = options.gender ?? "man";
     this.hair = options.hair ?? 0x33231e;
     this.skin = options.skin ?? 0xe5ae83;
     this.seed = options.seed ?? 0;
@@ -66,10 +67,18 @@ export class Character {
       g.fillCircle(-17.5, -18, 3);
       g.fillCircle(17.5, -18, 3);
     }
+    if (this.gender === "vrouw") {
+      g.fillStyle(this.hair);
+      g.fillRoundedRect(-15, -58, 7, 30, 3);
+      g.fillRoundedRect(8, -58, 7, 30, 3);
+    }
     g.fillStyle(this.skin);
     g.fillCircle(0, -50, 12);
     g.fillStyle(this.hair);
-    if (this.seed % 3 === 0) {
+    if (this.gender === "vrouw") {
+      g.fillEllipse(0, -58, 27, 14);
+      g.fillCircle(11, -53, 7);
+    } else if (this.seed % 3 === 0) {
       g.fillEllipse(0, -57, 27, 13);
     } else if (this.seed % 3 === 1) {
       g.fillRoundedRect(-13, -62, 26, 10, 5);
