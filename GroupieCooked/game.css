@@ -12,6 +12,7 @@ body { background: var(--night); color: var(--cream); font-family: "Trebuchet MS
 #game-container canvas { display: block; max-width: 100%; max-height: 100%; }
 .game-caption { justify-content: center; gap: 12px; min-height: 34px; color: #aab4a7; font-size: 11px; }
 .game-caption span { color: var(--red); }
+.orientation-overlay { display: none; }
 @media (max-width: 600px) {
   .game-shell { justify-content: flex-start; padding: max(10px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)); }
   .game-topline { min-height: 30px; margin-bottom: 5px; }
@@ -19,4 +20,43 @@ body { background: var(--night); color: var(--cream); font-family: "Trebuchet MS
   .topline-note { font-size: 8px; }
   #game-container { width: min(100%, calc((100svh - 120px) * 1.55556)); aspect-ratio: 14 / 9; }
   .game-caption { flex-wrap: wrap; gap: 5px 8px; padding-top: 6px; font-size: 9px; }
+}
+body[data-device-mode="phone"] .game-shell {
+  width: 100vw;
+  height: 100svh;
+  min-height: 0;
+  justify-content: center;
+  padding: 0;
+}
+body[data-device-mode="phone"] .game-topline,
+body[data-device-mode="phone"] .game-caption { display: none; }
+body[data-device-mode="phone"] #game-container {
+  width: min(100vw, calc(100svh * 14 / 9));
+  height: min(100svh, calc(100vw * 9 / 14));
+  aspect-ratio: 14 / 9;
+  border: 0;
+  box-shadow: none;
+  touch-action: none;
+}
+body[data-device-mode="phone"] #game-container canvas {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+@media (orientation: portrait) {
+  body[data-device-mode="phone"] .game-shell { display: none; }
+  body[data-device-mode="phone"] .orientation-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: var(--night);
+    color: var(--cream);
+    text-align: center;
+  }
+  .orientation-overlay strong { color: #f4c655; font-size: 22px; }
+  .orientation-overlay p { color: #c1cbbd; }
 }

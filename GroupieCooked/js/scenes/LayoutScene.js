@@ -1,8 +1,16 @@
 import { LEVELS, PRODUCTS } from "../data/products.js";
 import { createDefaultLayout, loadBarLayout, saveBarLayout } from "../data/barLayout.js";
+import { drawBarTile } from "./barCounterGraphics.js";
 
-const GRID = { columns: 14, rows: 9, tileWidth: 76, tileHeight: 38, originX: 560, originY: 210 };
+const GRID = { columns: 14, rows: 9, tileWidth: 64, tileHeight: 50, originX: 144, originY: 134 };
 const CUSTOMER_CELLS = new Set(["1,7", "2,5", "4,7", "6,8", "9,5", "11,7", "11,4", "9,8", "5,4", "6,5", "3,5", "1,8"]);
+const ACCESS_SIDES = ["north", "east", "south", "west"];
+const ACCESS_SIDE_VECTORS = {
+  north: { x: 0, y: -1 },
+  east: { x: 1, y: 0 },
+  south: { x: 0, y: 1 },
+  west: { x: -1, y: 0 }
+};
 
 export class LayoutScene extends Phaser.Scene {
   constructor() {
@@ -11,20 +19,23 @@ export class LayoutScene extends Phaser.Scene {
 
   init(data) {
     this.levelIndex = data.level ?? 0;
+    this.deviceMode = data.deviceMode ?? "laptop";
     this.level = LEVELS[this.levelIndex];
     this.layout = loadBarLayout(this.levelIndex, this.level);
   }
 
   create() {
     this.add.rectangle(560, 360, 1120, 720, 0x18251f);
+    this.input.dragDistanceThreshold = 5;
+    this.input.dragTimeThreshold = 0;
     this.drawGrid();
     this.add.text(28, 22, `BAR INDELEN  /  LEVEL ${this.levelIndex + 1}`, {
       fontSize: "16px", fontStyle: "bold", color: "#f4c655", letterSpacing: 2
     });
-    this.add.text(28, 50, "Sleep de barvakken, werkplekken en tafels naar een vrije tegel.", {
+    this.add.text(28, 50, "Sleep de barvakken, werkplekken en tafels naar een tegel. Tap en glas kunnen op het barblad.", {
       fontSize: "12px", color: "#f7eedc"
     });
-    this.add.text(28, 70, "Houd rij 3 links en rechts vrij als doorgang. Opslaan bewaart de indeling voor dit level.", {
+    this.add.text(28, 70, "Selecteer tap/glas/fles en draai de pakzijde met R of DRAAI PIJL. De pijl toont waar je erbij kunt.", {
       fontSize: "10px", color: "#b7c1ad"
     });
     this.status = this.add.text(28, 680, "", { fontSize: "12px", color: "#f4c655" });
@@ -34,58 +45,58 @@ export class LayoutScene extends Phaser.Scene {
       this.drawPieces();
       this.status.setText("Standaardindeling hersteld.");
     }, 0x405444);
+    this.addButton(610, 675, 130, "DRAAI PIJL", () => this.rotateSelectedAccess(), 0x405444);
     this.addButton(900, 675, 150, "TERUG", () => this.scene.start("menu"), 0x405444);
     this.addButton(1000, 624, 190, "OPSLAAN & SPELEN", () => this.saveAndPlay(), 0xe84f3b);
+    this.input.keyboard.on("keydown-R", () => this.rotateSelectedAccess());
   }
 
   drawGrid() {
     const g = this.add.graphics();
     g.fillStyle(0x26392e);
-    g.fillRect(0, 100, 1120, 580);
-    for (let col = 0; col < GRID.columns; col += 1) {
-      for (let row = 0; row < GRID.rows; row += 1) {
+    g.fillRect(112, 109, GRID.columns * GRID.tileWidth, GRID.rows * GRID.tileHeight);
+    for (let row = 0; row < GRID.rows; row += 1) {
+      for (let col = 0; col < GRID.columns; col += 1) {
         const { x, y } = this.project(col, row);
-        const tone = (col + row) % 2 ? 0x8c704a : 0x987b52;
+        const tone = (col + row) % 2 ? 0x624a35 : 0x6a5139;
         this.drawDiamond(g, x, y, tone);
       }
     }
+    g.fillStyle(0x30251e);
+    g.fillRect(100, 91, 920, 30);
+    g.fillRect(100, 559, 920, 28);
+    g.fillRect(100, 121, 18, 438);
+    g.fillRect(1002, 121, 18, 438);
+    g.lineStyle(2, 0xc2955a, 0.9);
+    g.strokeRect(100, 91, 920, 496);
+    g.lineStyle(1, 0xd2a76b, 0.65);
+    g.lineBetween(112, 116, 1008, 116);
     g.setDepth(1);
   }
 
   drawDiamond(g, x, y, color) {
     g.fillStyle(color);
-    g.fillPoints([
-      { x, y: y - GRID.tileHeight / 2 },
-      { x: x + GRID.tileWidth / 2, y },
-      { x, y: y + GRID.tileHeight / 2 },
-      { x: x - GRID.tileWidth / 2, y }
-    ], true);
+    g.fillRect(x - GRID.tileWidth / 2, y - GRID.tileHeight / 2, GRID.tileWidth, GRID.tileHeight);
     g.lineStyle(1, 0x594a35, 0.35);
-    g.strokePoints([
-      { x, y: y - GRID.tileHeight / 2 },
-      { x: x + GRID.tileWidth / 2, y },
-      { x, y: y + GRID.tileHeight / 2 },
-      { x: x - GRID.tileWidth / 2, y }
-    ], true);
+    g.strokeRect(x - GRID.tileWidth / 2, y - GRID.tileHeight / 2, GRID.tileWidth, GRID.tileHeight);
   }
 
   project(col, row) {
     return {
-      x: GRID.originX + (col - row) * GRID.tileWidth / 2,
-      y: GRID.originY + (col + row) * GRID.tileHeight / 2
+      x: GRID.originX + col * GRID.tileWidth,
+      y: GRID.originY + row * GRID.tileHeight
     };
   }
 
   gridPosition(x, y) {
-    const horizontal = (x - GRID.originX) / (GRID.tileWidth / 2);
-    const vertical = (y - GRID.originY) / (GRID.tileHeight / 2);
     return {
-      col: Phaser.Math.Clamp(Math.round((horizontal + vertical) / 2), 0, GRID.columns - 1),
-      row: Phaser.Math.Clamp(Math.round((vertical - horizontal) / 2), 0, GRID.rows - 1)
+      col: Phaser.Math.Clamp(Math.round((x - GRID.originX) / GRID.tileWidth), 0, GRID.columns - 1),
+      row: Phaser.Math.Clamp(Math.round((y - GRID.originY) / GRID.tileHeight), 0, GRID.rows - 1)
     };
   }
 
   drawPieces() {
+    if (this.selectedItem && !this.layout.stations.includes(this.selectedItem)) this.selectedItem = null;
     this.pieces?.forEach((piece) => piece.container.destroy());
     this.pieces = [];
     this.layout.counters.forEach((item, index) => this.addPiece("counter", item, index));
@@ -95,27 +106,42 @@ export class LayoutScene extends Phaser.Scene {
 
   addPiece(kind, item, index) {
     const { x, y } = this.project(item.col, item.row);
-    const container = this.add.container(x, y).setDepth(20 + y);
+    const onCounter = kind === "station" && this.layout.counters.some((counter) =>
+      counter.col === item.col && counter.row === item.row
+    );
+    const container = this.add.container(x, y).setDepth(20 + y + (onCounter ? 10 : 0));
     const g = this.add.graphics();
     if (kind === "counter") {
-      g.fillStyle(0x523722);
-      g.fillRoundedRect(-16, -8, 32, 16, 3);
-      g.fillStyle(0x91683f);
-      g.fillRoundedRect(-18, -13, 36, 7, 3);
-      g.lineStyle(2, 0xc2955a, 1);
-      g.strokeRoundedRect(-18, -13, 36, 7, 3);
+      const hasNeighbor = (col, row) => this.layout.counters.some((counter) =>
+        counter.col === item.col + col && counter.row === item.row + row
+      );
+      drawBarTile(g, 0, 0, {
+        north: hasNeighbor(0, -1),
+        east: hasNeighbor(1, 0),
+        south: hasNeighbor(0, 1),
+        west: hasNeighbor(-1, 0)
+      });
+      g.fillStyle(0x805a39);
+      g.fillRect(-23, -3, 3, 14);
+      g.fillRect(20, -3, 3, 14);
     } else if (kind === "furniture") {
-      g.fillStyle(0x533926);
-      g.fillRect(-4, -2, 8, 18);
+      g.fillStyle(0x493122);
+      g.fillEllipse(0, 16, 30, 10);
+      g.fillStyle(0x805a39);
+      g.fillRoundedRect(-4, -5, 8, 20, 2);
+      g.fillStyle(0x65452e);
+      g.fillEllipse(0, -7, 52, 18);
       g.fillStyle(0x9a6841);
-      g.fillEllipse(0, -5, 48, 16);
+      g.fillEllipse(0, -13, 52, 18);
       g.lineStyle(2, 0xc18a4d, 0.9);
-      g.strokeEllipse(0, -5, 48, 16);
+      g.strokeEllipse(0, -13, 52, 18);
     } else {
-      g.fillStyle(0x60432f);
-      g.fillRoundedRect(-17, -10, 34, 16, 3);
-      g.fillStyle(0x956b42);
-      g.fillRoundedRect(-18, -14, 36, 6, 2);
+      if (!onCounter) {
+        g.fillStyle(0x60432f);
+        g.fillRoundedRect(-17, -10, 34, 16, 3);
+        g.fillStyle(0x956b42);
+        g.fillRoundedRect(-18, -14, 36, 6, 2);
+      }
       if (item.type === "glass") {
         this.drawGlassIcon(g, item.productId);
       } else if (item.type === "tap") {
@@ -128,6 +154,7 @@ export class LayoutScene extends Phaser.Scene {
       } else if (item.type === "bottle") {
         g.fillStyle(0x956335);
         g.fillRoundedRect(-7, -34, 14, 17, 3);
+        this.drawAccessArrow(g, item.accessSide ?? "north");
       } else if (item.type === "tray") {
         g.fillStyle(0x151517);
         g.fillRoundedRect(-15, -28, 30, 18, 6);
@@ -137,15 +164,26 @@ export class LayoutScene extends Phaser.Scene {
         g.fillStyle(0x405a4b);
         g.fillRoundedRect(-10, -33, 20, 16, 3);
       }
+      if (item.type === "tap" || item.type === "glass") {
+        this.drawAccessArrow(g, item.accessSide ?? "north");
+      }
     }
     container.add(g);
-    container.setSize(32, 18);
+    container.setSize(kind === "counter" ? 64 : 60, kind === "counter" ? 50 : 44);
     const piece = { kind, item, index, container };
-    container.setInteractive(new Phaser.Geom.Rectangle(-16, -9, 32, 18), Phaser.Geom.Rectangle.Contains);
+    const hitArea = kind === "counter"
+      ? new Phaser.Geom.Rectangle(-32, -25, 64, 50)
+      : new Phaser.Geom.Rectangle(-30, -22, 60, 44);
+    container.setInteractive(hitArea, Phaser.Geom.Rectangle.Contains);
     this.input.setDraggable(container);
     container.on("dragstart", () => {
       this.dragging = piece;
       this.status.setText(`Geselecteerd: ${kind === "counter" ? "barvak" : kind === "furniture" ? "tafel" : item.name} (${item.col + 1},${item.row + 1}).`);
+    });
+    container.on("pointerdown", () => {
+      if (kind !== "station" || !["tap", "glass", "bottle"].includes(item.type)) return;
+      this.selectedItem = item;
+      this.status.setText(`${item.name} geselecteerd. Draai de pakzijde met R of DRAAI PIJL.`);
     });
     container.on("drag", (pointer, dragX, dragY) => {
       container.setPosition(dragX, dragY).setDepth(2000);
@@ -153,6 +191,34 @@ export class LayoutScene extends Phaser.Scene {
     container.on("dragend", () => this.dropPiece(piece));
     container.on("pointerover", () => this.status.setText(kind === "counter" ? "Barvak" : kind === "furniture" ? "Tafel" : item.name));
     this.pieces.push(piece);
+  }
+
+  drawAccessArrow(g, side) {
+    const vector = ACCESS_SIDE_VECTORS[side] ?? ACCESS_SIDE_VECTORS.north;
+    const center = { x: vector.y === 0 ? vector.x * 12 : 18, y: vector.x === 0 ? vector.y * 12 : 10 };
+    const start = { x: center.x - vector.x * 7, y: center.y - vector.y * 7 };
+    const tip = { x: center.x + vector.x * 8, y: center.y + vector.y * 8 };
+    const base = { x: tip.x - vector.x * 5, y: tip.y - vector.y * 5 };
+    g.lineStyle(2.5, 0xffd166, 1);
+    g.lineBetween(start.x, start.y, base.x, base.y);
+    g.fillStyle(0xffd166, 1);
+    g.fillTriangle(
+      tip.x, tip.y,
+      base.x - vector.y * 4, base.y + vector.x * 4,
+      base.x + vector.y * 4, base.y - vector.x * 4
+    );
+  }
+
+  rotateSelectedAccess() {
+    if (!this.selectedItem || !["tap", "glass", "bottle"].includes(this.selectedItem.type)) {
+      this.status.setText("Selecteer eerst een tap, glas of fles.");
+      return;
+    }
+    const currentSide = this.selectedItem.accessSide ?? "north";
+    const nextIndex = (ACCESS_SIDES.indexOf(currentSide) + 1) % ACCESS_SIDES.length;
+    this.selectedItem.accessSide = ACCESS_SIDES[nextIndex];
+    this.drawPieces();
+    this.status.setText(`${this.selectedItem.name}: pakzijde naar ${this.selectedItem.accessSide}.`);
   }
 
   drawGlassIcon(g, productId) {
@@ -170,7 +236,10 @@ export class LayoutScene extends Phaser.Scene {
     const position = this.gridPosition(piece.container.x, piece.container.y);
     if (!this.canPlace(piece, position)) {
       const current = this.project(piece.item.col, piece.item.row);
-      piece.container.setPosition(current.x, current.y).setDepth(20 + current.y);
+      const onCounter = piece.kind === "station" && this.layout.counters.some((counter) =>
+        counter.col === piece.item.col && counter.row === piece.item.row
+      );
+      piece.container.setPosition(current.x, current.y).setDepth(20 + current.y + (onCounter ? 10 : 0));
       const conflict = this.pieces.find((other) => other.item !== piece.item
         && other.item.col === position.col && other.item.row === position.row);
       this.status.setText(conflict
@@ -189,9 +258,13 @@ export class LayoutScene extends Phaser.Scene {
     if (piece.kind === "counter" && (row < 1 || row > 3 || col < 1 || col > 12)) return false;
     if (piece.kind === "station" && row > 3) return false;
     if (piece.kind === "furniture" && (row < 4 || CUSTOMER_CELLS.has(`${col},${row}`))) return false;
-    return !this.pieces.some((other) =>
-      other.item !== piece.item && other.item.col === col && other.item.row === row
-    );
+    return !this.pieces.some((other) => {
+      if (other.item === piece.item || other.item.col !== col || other.item.row !== row) return false;
+      const stationType = piece.kind === "station" ? piece.item.type : other.item.type;
+      const isStationCounterPair = (piece.kind === "station" && other.kind === "counter")
+        || (piece.kind === "counter" && other.kind === "station");
+      return !(isStationCounterPair && ["tap", "glass", "bottle"].includes(stationType));
+    });
   }
 
   addButton(x, y, width, label, callback, color) {
@@ -205,7 +278,7 @@ export class LayoutScene extends Phaser.Scene {
   saveAndPlay() {
     try {
       saveBarLayout(this.levelIndex, this.layout);
-      this.scene.start("pub", { level: this.levelIndex });
+      this.scene.start("pub", { level: this.levelIndex, deviceMode: this.deviceMode });
     } catch (error) {
       console.error("Could not save the GroupieCooked bar layout.", error);
       this.status.setText("Opslaan mislukt. Controleer of lokale opslag beschikbaar is.");

@@ -4,10 +4,15 @@ export class MenuScene extends Phaser.Scene {
   constructor() {
     super("menu");
     this.level = 0;
+    this.deviceMode = null;
   }
 
   create() {
     const { width, height } = this.scale;
+    this.deviceMode ??= this.sys.game.device.input.touch || window.matchMedia("(pointer: coarse)").matches
+      ? "phone"
+      : "laptop";
+    document.body.dataset.deviceMode = this.deviceMode;
     const g = this.add.graphics();
     g.fillGradientStyle(0x263c32, 0x263c32, 0x17241e, 0x17241e, 1);
     g.fillRect(0, 0, width, height);
@@ -53,24 +58,38 @@ export class MenuScene extends Phaser.Scene {
     this.add.text(width / 2, 397, LEVELS[this.level].title, {
       fontFamily: "Georgia, serif", fontSize: "18px", fontStyle: "italic", color: "#f4c655"
     }).setOrigin(0.5);
-    const play = this.add.rectangle(width / 2, 482, 250, 58, 0xe84f3b).setInteractive({ useHandCursor: true });
-    this.add.text(width / 2, 482, "BAR INDELEN", {
+    this.add.text(width / 2, 422, "KIES JE APPARAAT", {
+      fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 2
+    }).setOrigin(0.5);
+    this.deviceModeButtons = {};
+    [
+      { mode: "laptop", label: "LAPTOP", x: width / 2 - 82 },
+      { mode: "phone", label: "TELEFOON", x: width / 2 + 82 }
+    ].forEach(({ mode, label, x }) => {
+      const button = this.add.rectangle(x, 453, 148, 34, 0x405444)
+        .setInteractive({ useHandCursor: true });
+      this.add.text(x, 453, label, {
+        fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold",
+        color: "#f7eedc", letterSpacing: 1
+      }).setOrigin(0.5);
+      button.on("pointerdown", () => this.setDeviceMode(mode));
+      this.deviceModeButtons[mode] = button;
+    });
+    this.updateDeviceModeButtons();
+    const playX = width / 2 - 120;
+    const helpX = width / 2 + 120;
+    const play = this.add.rectangle(playX, 526, 214, 54, 0xe84f3b).setInteractive({ useHandCursor: true });
+    this.add.text(playX, 526, "BAR INDELEN", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "15px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 2
     }).setOrigin(0.5);
-    play.on("pointerdown", () => this.scene.start("layout", { level: this.level }));
-    const preview = this.add.rectangle(width / 2 - 215, 482, 160, 58, 0x405444)
+    play.on("pointerdown", () => this.scene.start("layout", { level: this.level, deviceMode: this.deviceMode }));
+    const help = this.add.rectangle(helpX, 526, 160, 54, 0x405444)
       .setStrokeStyle(1, 0x9ca981).setInteractive({ useHandCursor: true });
-    this.add.text(width / 2 - 215, 482, "CAMERA-VOORBEELD", {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold", color: "#f7eedc", letterSpacing: 1
-    }).setOrigin(0.5);
-    preview.on("pointerdown", () => this.scene.start("topdown-preview", { level: this.level }));
-    const help = this.add.rectangle(width / 2 + 205, 482, 150, 58, 0x405444)
-      .setStrokeStyle(1, 0x9ca981).setInteractive({ useHandCursor: true });
-    this.add.text(width / 2 + 205, 482, "UITLEG", {
+    this.add.text(helpX, 526, "UITLEG", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "14px", fontStyle: "bold", color: "#f7eedc", letterSpacing: 2
     }).setOrigin(0.5);
     help.on("pointerdown", () => this.showHelp());
-    this.add.text(width / 2, 564, "WASD / PIJLTJES = SCHERMRICHTING  ·  SPATIE INTERACTIE  ·  ESC PAUZE", {
+    this.add.text(width / 2, 592, "LAPTOP: WASD / PIJLTJES + SPATIE  ·  TELEFOON: JOYSTICK + BEDIEN  ·  ESC PAUZE", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "11px", color: "#9ba99b", letterSpacing: 1
     }).setOrigin(0.5);
     this.add.text(width / 2, height - 33, "Een studentenkroeg op een drukke avond", {
@@ -86,6 +105,23 @@ export class MenuScene extends Phaser.Scene {
     if (!introSeen) this.time.delayedCall(0, () => this.showHelp());
   }
 
+  setDeviceMode(mode) {
+    this.deviceMode = mode;
+    document.body.dataset.deviceMode = mode;
+    this.updateDeviceModeButtons();
+    if (mode === "phone" && window.screen.orientation?.lock) {
+      window.screen.orientation.lock("landscape").catch((error) => {
+        console.warn("Could not lock the phone orientation; rotate the device to landscape.", error);
+      });
+    }
+  }
+
+  updateDeviceModeButtons() {
+    Object.entries(this.deviceModeButtons ?? {}).forEach(([mode, button]) => {
+      button.setStrokeStyle(mode === this.deviceMode ? 2 : 1, mode === this.deviceMode ? 0xf4c655 : 0x9ca981);
+    });
+  }
+
   showHelp() {
     const { width, height } = this.scale;
     const panel = this.add.container(0, 0).setDepth(10);
@@ -95,8 +131,8 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: "Georgia, serif", fontSize: "32px", color: "#f7eedc"
     }).setOrigin(0.5));
     panel.add(this.add.text(width / 2, height / 2 - 60,
-      "A/D of links/rechts   Scherm-links / scherm-rechts\nW/S of omhoog/omlaag   Scherm-omhoog / scherm-omlaag\nSpatie   Bestelling opnemen en werkplek gebruiken\n\nNeem een bestelling op om het drankje op het bierviltje te zien.\nJe kunt ook vooruit tappen: zet een biertje op het blad (12 plekken) of op de bar (1 plek).\nVooruit getapt bier blijft 1 minuut vers.\n\nMobiel: sleep de joystick om te lopen.\nEsc   Pauzeren",
-      { fontFamily: "Trebuchet MS, sans-serif", fontSize: "15px", color: "#e4e6d9", align: "center", lineSpacing: 6 }
+      "DOEL: maak bestellingen compleet en vul de puzzel tot 20 stukken.\n\n1. Neem bij een wachtend Lid de bestelling op.\n2. Volg de bon: pak het juiste glas en tap het drankje.\n3. Serveer het bij hetzelfde Lid.\n\nSnelle service levert tot €3 fooi op. Na 35 seconden wordt een klant ongeduldig; de dienst loopt door.\n\nLAPTOP: WASD / pijltjes bewegen · spatie bedienen.\nTELEFOON: houd het scherm horizontaal · joystick links · BEDIEN rechts.",
+      { fontFamily: "Trebuchet MS, sans-serif", fontSize: "13px", color: "#e4e6d9", align: "center", lineSpacing: 4 }
     ).setOrigin(0.5, 0));
     const close = this.add.rectangle(width / 2, height / 2 + 170, 190, 48, 0xe84f3b)
       .setInteractive({ useHandCursor: true });

@@ -1,15 +1,16 @@
 import { Character } from "../entities/Character.js";
+import { drawBarTile } from "./barCounterGraphics.js";
 import { LEVELS, PRODUCTS, PUZZLE_GOAL } from "../data/products.js";
 import { loadBarLayout } from "../data/barLayout.js";
 
-const GRID = { columns: 14, rows: 9, tileWidth: 76, tileHeight: 38, originX: 560, originY: 148 };
+const GRID = { columns: 14, rows: 9, tileWidth: 64, tileHeight: 50, originX: 144, originY: 134 };
 const CUSTOMER_SPOTS = [
   { col: 0.5, row: 6.7 }, { col: 2.3, row: 5.2 }, { col: 4.1, row: 6.7 },
   { col: 6.4, row: 7.6 }, { col: 8.8, row: 5.3 }, { col: 10.9, row: 6.5 },
   { col: 11.2, row: 4.0 }, { col: 9.3, row: 7.5 }, { col: 4.5, row: 4.2 },
   { col: 6.4, row: 5.0 }, { col: 3.0, row: 4.5 }, { col: 0.5, row: 8.3 }
 ];
-const ENTRY_SPOT = { col: 11.25, row: 4.15 };
+const ENTRY_SPOT = { col: 13.1, row: 4.15 };
 const CUSTOMER_LOOKS = [
   { hair: 0x38241e, skin: 0xe2a47d }, { hair: 0x181b1a, skin: 0xf1c6a0 },
   { hair: 0x684a35, skin: 0xb97555 }, { hair: 0xb77b3f, skin: 0xe6bc96 }
@@ -24,21 +25,36 @@ export class PubScene extends Phaser.Scene {
 
   init(data) {
     this.levelIndex = data.level ?? 0;
+    this.deviceMode = data.deviceMode ?? "laptop";
     this.level = LEVELS[this.levelIndex];
     this.pieces = 0;
     this.pendingPieces = 0;
+    this.tips = 0;
+    this.ordersServed = 0;
     this.elapsed = 0;
     this.handItem = null;
     this.trayEquipped = false;
     this.trayItems = [];
-    this.barStock = null;
+    this.barStocks = [];
     this.activeCustomer = null;
     this.fryer = null;
     this.paused = false;
     this.completed = false;
     this.layout = loadBarLayout(this.levelIndex, this.level);
-    this.feedback = "Loop naar een Lid en druk op spatie om de bestelling op te nemen.";
+    this.feedback = this.deviceMode === "phone"
+      ? "Loop naar een Lid en druk op BEDIEN om de bestelling op te nemen."
+      : "Loop naar een Lid en druk op spatie om de bestelling op te nemen.";
     this.feedbackTime = 5;
+    this.tutorialActive = false;
+    this.tutorialStep = 0;
+    if (this.levelIndex === 0) {
+      try {
+        this.tutorialActive = localStorage.getItem("groupieCookedTutorialComplete") !== "1";
+      } catch (error) {
+        console.warn("Could not check whether the GroupieCooked tutorial was completed.", error);
+        this.tutorialActive = true;
+      }
+    }
     this.cheersCooldown = Phaser.Math.FloatBetween(35, 55);
     this.activeCheers = null;
     this.solid = new Set();
@@ -72,7 +88,7 @@ export class PubScene extends Phaser.Scene {
   }
 
   createTouchControls() {
-    const touchMode = this.sys.game.device.input.touch || window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 760;
+    const touchMode = this.deviceMode === "phone";
     if (!touchMode) return;
     this.stickCenter = { x: 112, y: 600 };
     this.stickMax = 46;
@@ -92,7 +108,7 @@ export class PubScene extends Phaser.Scene {
     });
 
     const actionBg = this.add.circle(1040, 616, 54, 0xe84f3b, 0.96).setStrokeStyle(3, 0xffdf9a).setInteractive();
-    const actionLabel = this.add.text(1040, 616, "ACTIE", { fontSize: "14px", fontStyle: "bold", color: "#fff8e9" }).setOrigin(0.5);
+    const actionLabel = this.add.text(1040, 616, "BEDIEN", { fontSize: "11px", fontStyle: "bold", color: "#fff8e9" }).setOrigin(0.5);
     actionBg.on("pointerdown", () => this.interact());
     this.touchAction = this.add.container(0, 0, [this.stickBase, this.stickCenterGraphic, this.stickThumb, actionBg, actionLabel]).setDepth(1402);
   }
@@ -127,116 +143,142 @@ export class PubScene extends Phaser.Scene {
 
   project(col, row) {
     return {
-      x: GRID.originX + (col - row) * GRID.tileWidth / 2,
-      y: GRID.originY + (col + row) * GRID.tileHeight / 2
+      x: GRID.originX + col * GRID.tileWidth,
+      y: GRID.originY + row * GRID.tileHeight
     };
   }
 
   drawDiamond(g, x, y, fill, stroke = 0x6a664a) {
-    const points = [
-      { x, y: y - GRID.tileHeight / 2 }, { x: x + GRID.tileWidth / 2, y },
-      { x, y: y + GRID.tileHeight / 2 }, { x: x - GRID.tileWidth / 2, y }
-    ];
     g.fillStyle(fill, 1);
-    g.fillPoints(points, true);
-    g.lineStyle(1, stroke, 0.34);
-    g.strokePoints(points, true);
+    g.fillRect(x - GRID.tileWidth / 2, y - GRID.tileHeight / 2, GRID.tileWidth, GRID.tileHeight);
+    g.lineStyle(1, stroke, 0.3);
+    g.strokeRect(x - GRID.tileWidth / 2, y - GRID.tileHeight / 2, GRID.tileWidth, GRID.tileHeight);
   }
 
   drawPub() {
     const g = this.add.graphics();
-    g.fillStyle(0x17251e);
+    g.fillStyle(0x151d1a);
     g.fillRect(0, 0, 1120, 720);
-    for (let i = 0; i < GRID.columns; i += 1) {
-      for (let j = 0; j < GRID.rows; j += 1) {
-        const { x, y } = this.project(i, j);
-        const tone = (i + j) % 2 ? 0x8c704a : 0x987b52;
-        this.drawDiamond(g, x, y, tone, 0x594a35);
+    this.drawStreet(g);
+    for (let row = 0; row < GRID.rows; row += 1) {
+      for (let col = 0; col < GRID.columns; col += 1) {
+        const { x, y } = this.project(col, row);
+        const tone = (col + row) % 2 ? 0x624a35 : 0x6a5139;
+        this.drawDiamond(g, x, y, tone, 0x3d3024);
       }
     }
-    this.drawCounter(g);
+    this.drawWallDecor(g);
     this.drawSideEntry(g);
+    this.drawCounter();
+  }
+
+  drawStreet(g) {
+    g.fillStyle(0x242b26);
+    g.fillRect(0, 0, 1120, 76);
+    g.fillRect(0, 604, 1120, 76);
+    g.fillStyle(0x505348);
+    g.fillRect(0, 76, 1120, 20);
+    g.fillRect(0, 584, 1120, 20);
+    g.fillRect(82, 96, 30, 488);
+    g.fillRect(1008, 96, 30, 488);
+    g.lineStyle(2, 0x8c8a6e, 0.65);
+    g.lineBetween(0, 76, 1120, 76);
+    g.lineBetween(0, 96, 1120, 96);
+    g.lineBetween(0, 584, 1120, 584);
+    g.lineBetween(0, 604, 1120, 604);
+    g.lineBetween(82, 96, 82, 584);
+    g.lineBetween(112, 96, 112, 584);
+    g.lineBetween(1008, 96, 1008, 584);
+    g.lineBetween(1038, 96, 1038, 584);
+    g.fillStyle(0xd0b870, 0.38);
+    for (let x = 70; x < 1120; x += 125) {
+      g.fillRect(x, 38, 54, 2);
+      g.fillRect(x, 640, 54, 2);
+    }
+    for (const x of [70, 1050]) {
+      g.fillStyle(0x777765);
+      g.fillRect(x - 2, 76, 4, 20);
+      g.fillRect(x - 2, 584, 4, 20);
+      g.fillStyle(0xf4c655, 0.18);
+      g.fillCircle(x, 81, 19);
+      g.fillCircle(x, 589, 19);
+      g.fillStyle(0xd7bd75);
+      g.fillCircle(x, 80, 4);
+      g.fillCircle(x, 588, 4);
+      g.fillStyle(0x344c37);
+      g.fillCircle(x - 20, 91, 8);
+      g.fillCircle(x - 10, 87, 9);
+      g.fillCircle(x, 92, 8);
+      g.fillCircle(x + 15, 91, 8);
+      g.fillCircle(x + 25, 87, 9);
+      g.fillCircle(x + 35, 92, 8);
+    }
   }
 
   drawWallDecor(g) {
-    const leftWall = [
-      { x: 70, y: 95 }, { x: 560, y: 142 }, { x: 560, y: 268 }, { x: 70, y: 238 }
-    ];
-    const rightWall = [
-      { x: 560, y: 142 }, { x: 1050, y: 95 }, { x: 1050, y: 238 }, { x: 560, y: 268 }
-    ];
-    g.fillStyle(0x35463a);
-    g.fillPoints(leftWall, true);
-    g.fillStyle(0x293c32);
-    g.fillPoints(rightWall, true);
-    g.lineStyle(3, 0x795b3b, 1);
-    g.strokePoints(leftWall, true);
-    g.strokePoints(rightWall, true);
-    for (let i = 0; i < 6; i += 1) {
-      const x = 115 + i * 82;
-      const t = (x - 70) / 490;
-      g.lineStyle(2, 0x765d3d, 0.72);
-      g.lineBetween(x, 95 + t * 47, x, 238 + t * 30);
-    }
-    for (let i = 0; i < 6; i += 1) {
-      const x = 600 + i * 82;
-      const t = (x - 560) / 490;
-      g.lineStyle(2, 0x765d3d, 0.72);
-      g.lineBetween(x, 142 - t * 47, x, 268 - t * 30);
-    }
-    [
-      { start: 108, end: 526, side: "left" },
-      { start: 594, end: 1012, side: "right" }
-    ].forEach((wall, wallIndex) => {
-      g.lineStyle(2, 0xf4c655, 0.55);
-      const points = [];
-      for (let i = 0; i <= 5; i += 1) {
-        const x = wall.start + (wall.end - wall.start) * i / 5;
-        const t = wall.side === "left" ? (x - 70) / 490 : (x - 560) / 490;
-        const top = wall.side === "left" ? 95 + t * 47 : 142 - t * 47;
-        points.push({ x, y: top + 24 + (i % 2) * 5 });
-      }
-      g.strokePoints(points, false);
-      points.slice(1, -1).forEach((point, index) => {
-        g.fillStyle((index + wallIndex) % 2 ? 0xf4c655 : 0xe84f3b, 1);
-        g.fillCircle(point.x, point.y, 4);
-        g.fillStyle(0xf4c655, 0.13);
-        g.fillCircle(point.x, point.y + 10, 17);
-      });
-    });
-    [
-      { x: 230, y: 190 }, { x: 890, y: 190 }
-    ].forEach(({ x, y }) => {
-      g.fillStyle(0x9d342c);
-      g.fillCircle(x, y, 31);
-      g.fillStyle(0xe6d7bd);
-      g.fillCircle(x, y, 25);
-      g.lineStyle(2, 0x3a2c25, 1);
-      g.lineBetween(x - 19, y, x + 19, y);
-      g.lineBetween(x, y - 19, x, y + 19);
-      g.lineBetween(x - 14, y - 14, x + 14, y + 14);
-      g.lineBetween(x + 14, y - 14, x - 14, y + 14);
-      g.fillStyle(0x293d32);
-      g.fillCircle(x, y, 4);
-    });
-    this.add.rectangle(290, 126, 190, 38, 0x19342c).setStrokeStyle(2, 0xe6b54d);
-    this.add.text(290, 126, "GROUPIEBAR", {
-      fontFamily: "Georgia, serif", fontSize: "17px", fontStyle: "bold", color: "#f4c655", letterSpacing: 3
+    g.fillStyle(0xf4c655, 0.045);
+    g.fillEllipse(560, 281, 540, 180);
+    g.fillStyle(0xe84f3b, 0.035);
+    g.fillEllipse(560, 398, 450, 160);
+    g.fillStyle(0x30251e);
+    g.fillRect(100, 91, 920, 30);
+    g.fillRect(100, 559, 920, 28);
+    g.fillRect(100, 121, 18, 438);
+    g.fillRect(1002, 121, 18, 438);
+    g.fillStyle(0x8b6744);
+    g.fillRect(112, 116, 896, 6);
+    g.fillRect(112, 558, 896, 6);
+    g.fillStyle(0xc2955a);
+    g.fillRect(112, 116, 896, 2);
+    g.fillRect(112, 562, 896, 2);
+    g.fillStyle(0x17221c);
+    g.fillRoundedRect(204, 95, 188, 23, 4);
+    g.lineStyle(2, 0xc2955a, 1);
+    g.strokeRoundedRect(204, 95, 188, 23, 4);
+    this.add.text(298, 106, "GROUPIEBAR", {
+      fontFamily: "Trebuchet MS, sans-serif", fontSize: "12px", fontStyle: "bold",
+      color: "#f4c655", letterSpacing: 2
+    }).setOrigin(0.5);
+    this.drawWallPoster(g, 132, 224, "PROOST!");
+    this.drawWallPoster(g, 930, 193, "LIVE");
+    g.fillStyle(0xd6ac60, 0.65);
+    g.fillCircle(246, 145, 4);
+    g.fillCircle(874, 145, 4);
+    g.fillStyle(0xf4c655, 0.12);
+    g.fillCircle(246, 145, 22);
+    g.fillCircle(874, 145, 22);
+  }
+
+  drawWallPoster(g, x, y, title) {
+    g.fillStyle(0x2a211b);
+    g.fillRoundedRect(x, y, 52, 64, 3);
+    g.fillStyle(0x966d42);
+    g.fillRoundedRect(x + 4, y + 4, 44, 56, 2);
+    g.fillStyle(0x344c3b);
+    g.fillRoundedRect(x + 8, y + 8, 36, 48, 2);
+    g.fillStyle(0xf4c655, 0.9);
+    g.fillCircle(x + 26, y + 25, 8);
+    g.fillStyle(0xe84f3b, 0.9);
+    g.fillTriangle(x + 18, y + 43, x + 34, y + 43, x + 26, y + 32);
+    this.add.text(x + 26, y + 51, title, {
+      fontFamily: "Trebuchet MS, sans-serif", fontSize: "6px", fontStyle: "bold",
+      color: "#fff0d4", letterSpacing: 1
     }).setOrigin(0.5);
   }
 
-  drawCounter(g) {
-    this.layout.counters.forEach(({ col, row }) => this.drawCounterTile(g, col, row));
-  }
-
-  drawCounterTile(g, col, row) {
-    const p = this.project(col, row);
-    this.drawDiamond(g, p.x, p.y - 20, 0x5e3d29, 0x30271e);
-    g.fillStyle(0x765034);
-    g.fillRoundedRect(p.x - 26, p.y - 27, 52, 18, 3);
-    g.lineStyle(2, 0xb0824b, 0.85);
-    g.lineBetween(p.x - 21, p.y - 22, p.x + 21, p.y - 22);
-    this.solid.add(`${col},${row}`);
+  drawCounter() {
+    const counterCells = new Set(this.layout.counters.map(({ col, row }) => `${col},${row}`));
+    this.layout.counters.forEach(({ col, row }) => {
+      const p = this.project(col, row);
+      const graphics = this.add.graphics().setDepth(500 + p.y + 32);
+      drawBarTile(graphics, p.x, p.y, {
+        north: counterCells.has(`${col},${row - 1}`),
+        east: counterCells.has(`${col + 1},${row}`),
+        south: counterCells.has(`${col},${row + 1}`),
+        west: counterCells.has(`${col - 1},${row}`)
+      });
+      this.solid.add(`${col},${row}`);
+    });
   }
 
   getBarLayout() {
@@ -247,15 +289,15 @@ export class PubScene extends Phaser.Scene {
 
   drawSideEntry(g) {
     const point = this.project(ENTRY_SPOT.col, ENTRY_SPOT.row);
-    const x = point.x + 25;
-    const y = point.y - 69;
+    const x = 1004;
+    const y = point.y;
     g.fillStyle(0x102018, 0.96);
-    g.fillRoundedRect(x, y, 42, 69, 18);
-    g.lineStyle(4, 0xc28b46, 1);
-    g.strokeRoundedRect(x, y, 42, 69, 18);
+    g.fillRoundedRect(x - 15, y - 32, 30, 64, 4);
+    g.lineStyle(3, 0xc28b46, 1);
+    g.strokeRoundedRect(x - 15, y - 32, 30, 64, 4);
     g.fillStyle(0xf4c655);
-    g.fillCircle(x + 32, y + 38, 3);
-    this.add.text(x + 21, y - 11, "IN", { fontSize: "10px", fontStyle: "bold", color: "#f4c655" }).setOrigin(0.5);
+    g.fillCircle(x + 8, y, 2.5);
+    this.add.text(x, y - 43, "IN", { fontSize: "9px", fontStyle: "bold", color: "#f4c655" }).setOrigin(0.5);
   }
 
   createStations() {
@@ -265,99 +307,97 @@ export class PubScene extends Phaser.Scene {
   }
 
   createBarStock() {
-    const counters = this.layout.counters.filter((tile) => tile.row === 3);
-    const tile = counters[0] ?? this.layout.counters[0];
-    this.barStockGrid = { col: tile.col, row: tile.row };
-    this.barStockPosition = this.project(tile.col, tile.row);
-    this.barStockGraphic = this.add.graphics().setDepth(this.barStockPosition.y + 2);
-    this.barStockLabel = this.add.text(this.barStockPosition.x, this.barStockPosition.y + 12, "", {
-      fontSize: "9px", fontStyle: "bold", color: "#fff0d4", backgroundColor: "#35251b", padding: { x: 4, y: 2 }
-    }).setOrigin(0.5).setDepth(this.barStockPosition.y + 3);
+    this.barStocks = this.layout.counters.map((tile) => {
+      const position = this.project(tile.col, tile.row);
+      const hasStation = this.stations.some((station) => station.col === tile.col && station.row === tile.row);
+      return {
+        ...tile,
+        item: null,
+        position: { ...position, x: position.x + (hasStation ? 18 : 0) },
+        graphic: this.add.graphics().setDepth(500 + position.y + 36)
+      };
+    });
     this.updateBarStockVisuals();
   }
 
   updateBarStockVisuals() {
-    if (!this.barStockGraphic || !this.barStockPosition) return;
-    const { x, y } = this.barStockPosition;
-    const g = this.barStockGraphic;
-    g.clear();
-    g.fillStyle(0x30251d, 0.9);
-    g.fillEllipse(x, y - 25, 34, 12);
-    g.lineStyle(1.5, 0xc2955a, 1);
-    g.strokeEllipse(x, y - 25, 34, 12);
-    if (this.barStock) {
-      this.drawGlass(g, x, y - 34, this.barStock.productId, 1, 1.15);
-      g.fillStyle(this.barStock.stale ? 0xe84f3b : 0x7cb875, 1);
-      g.fillCircle(x + 13, y - 47, 3);
-    } else {
-      g.fillStyle(0xf4c655, 0.8);
-      g.fillCircle(x, y - 25, 3);
-    }
-    this.barStockLabel?.setText(`BARPLEK ${this.barStock ? "1" : "0"}/1`)
-      .setColor(this.barStock?.stale ? "#f0785d" : "#fff0d4");
+    this.barStocks?.forEach((stock) => {
+      const { x, y } = stock.position;
+      const g = stock.graphic;
+      g.clear();
+      if (stock.item) {
+        this.drawGlass(g, x, y - 18, stock.item.productId, 1, 1.05);
+        g.fillStyle(stock.item.stale ? 0xe84f3b : 0x7cb875, 1);
+        g.fillCircle(x + 8, y - 33, 2.5);
+      } else {
+        g.fillStyle(0xf4c655, 0.78);
+        g.fillCircle(x, y - 11, 2);
+      }
+    });
   }
 
   drawStation(station) {
     const { x, y } = this.project(station.col, station.row);
-    const g = this.add.graphics().setDepth(y - 12);
-    g.fillStyle(0x15221c, 0.35);
-    g.fillEllipse(x, y + 3, 72, 24);
-    g.fillStyle(0x60432f);
-    g.fillRoundedRect(x - 32, y - 18, 64, 30, 5);
-    g.fillStyle(0x956b42);
-    g.fillRoundedRect(x - 34, y - 22, 68, 10, 4);
-    g.lineStyle(2, 0xc2955a, 0.9);
-    g.strokeRoundedRect(x - 34, y - 22, 68, 10, 4);
+    const onCounter = this.layout.counters.some((counter) => counter.col === station.col && counter.row === station.row);
+    const stationDepth = 500 + y + (onCounter ? 34 : 20);
+    const g = this.add.graphics().setDepth(stationDepth);
+    if (!onCounter) {
+      g.fillStyle(0x563925);
+      g.fillRoundedRect(x - 24, y - 8, 48, 29, 4);
+      g.fillStyle(0x956b42);
+      g.fillRoundedRect(x - 28, y - 15, 56, 13, 3);
+      g.lineStyle(2, 0xc2955a, 0.9);
+      g.strokeRoundedRect(x - 28, y - 15, 56, 13, 3);
+      g.lineStyle(1, 0xd2a76b, 0.7);
+      g.lineBetween(x - 21, y - 12, x + 21, y - 12);
+    }
     if (station.type === "glass") {
-      this.drawGlass(g, x, y - 36, station.productId, 0, 1.35);
+      this.drawGlass(g, x, y - 14, station.productId, 0, 1);
     } else if (station.type === "tap") {
       g.fillStyle(0xc3b99e);
-      g.fillRoundedRect(x - 9, y - 48, 18, 26, 4);
-      g.lineStyle(3, 0xd8c9a7, 1);
-      g.lineBetween(x, y - 47, x, y - 58);
-      g.lineBetween(x, y - 58, x + 12, y - 58);
-      g.lineBetween(x + 12, y - 58, x + 12, y - 50);
+      g.fillRoundedRect(x - 6, y - 31, 12, 17, 3);
+      g.lineStyle(2, 0xd8c9a7, 1);
+      g.lineBetween(x, y - 31, x, y - 38);
+      g.lineBetween(x, y - 38, x + 8, y - 38);
+      g.lineBetween(x + 8, y - 38, x + 8, y - 32);
       g.fillStyle(PRODUCTS[station.productId].color);
-      g.fillCircle(x - 15, y - 33, 4);
+      g.fillCircle(x - 10, y - 22, 2.5);
     } else if (station.type === "bottle") {
       g.fillStyle(0x956335);
-      g.fillRoundedRect(x - 10, y - 46, 20, 23, 4);
-      g.fillRect(x - 5, y - 53, 10, 8);
+      g.fillRoundedRect(x - 6, y - 31, 12, 17, 3);
+      g.fillRect(x - 3, y - 35, 6, 5);
       g.fillStyle(0xf4c655);
-      g.fillRect(x - 8, y - 38, 16, 8);
+      g.fillRect(x - 5, y - 24, 10, 5);
     } else if (station.type === "tray") {
-      this.trayStationPosition = { x, y: y - 40 };
+      this.trayStationPosition = { x, y: y - 18 };
     } else if (station.type === "snacks") {
       g.fillStyle(0xd7b36a);
-      g.fillEllipse(x, y - 31, 30, 13);
+      g.fillEllipse(x, y - 15, 24, 10);
       g.fillStyle(0xba6138);
-      g.fillRoundedRect(x - 10, y - 43, 20, 9, 4);
+      g.fillRoundedRect(x - 8, y - 21, 16, 7, 3);
     } else if (station.type === "fryer") {
       g.fillStyle(0x303a36);
-      g.fillRoundedRect(x - 20, y - 46, 40, 28, 5);
+      g.fillRoundedRect(x - 17, y - 29, 34, 20, 4);
       g.lineStyle(2, 0xd7a849, 1);
-      g.strokeRoundedRect(x - 15, y - 40, 30, 17, 3);
-      g.lineBetween(x - 11, y - 37, x + 11, y - 37);
+      g.strokeRoundedRect(x - 13, y - 25, 26, 12, 3);
+      g.lineBetween(x - 9, y - 22, x + 9, y - 22);
     } else if (station.type === "plate") {
       g.fillStyle(0xe6ded0);
-      g.fillEllipse(x, y - 31, 30, 12);
+      g.fillEllipse(x, y - 16, 24, 8);
       g.lineStyle(1, 0x8e8779, 1);
-      g.strokeEllipse(x, y - 31, 25, 8);
+      g.strokeEllipse(x, y - 16, 20, 6);
     } else {
       g.fillStyle(0x405a4b);
-      g.fillRoundedRect(x - 13, y - 43, 26, 25, 4);
+      g.fillRoundedRect(x - 11, y - 27, 22, 18, 3);
       g.lineStyle(2, 0xacc09d, 1);
-      g.lineBetween(x - 10, y - 41, x + 10, y - 41);
+      g.lineBetween(x - 8, y - 24, x + 8, y - 24);
     }
-    this.add.text(x, y + 24, station.name, {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "9px", fontStyle: "bold", color: "#f5ebd6", backgroundColor: "#24372c", padding: { x: 3, y: 2 }
-    }).setOrigin(0.5).setDepth(800);
+    this.add.text(x, y + 23, station.name, {
+      fontFamily: "Trebuchet MS, sans-serif", fontSize: "8px", fontStyle: "bold", color: "#f5ebd6", backgroundColor: "#24372c", padding: { x: 3, y: 2 }
+    }).setOrigin(0.5).setDepth(stationDepth + 4);
     if (station.type === "tray") {
-      this.trayStationPosition = { x, y: y - 40 };
-      this.trayStationGraphics = this.add.graphics().setDepth(y + 2);
-      this.trayCountText = this.add.text(x, y + 38, "0/12 BIER", {
-        fontSize: "12px", fontStyle: "bold", color: "#fff0d4", backgroundColor: "#35251b", padding: { x: 5, y: 3 }
-      }).setOrigin(0.5).setDepth(801);
+      this.trayStationPosition = { x, y: y - 18 };
+      this.trayStationGraphics = this.add.graphics().setDepth(500 + y + 24);
       this.updateTrayVisuals();
     }
     if (station.type !== "tray") this.solid.add(`${station.col},${station.row}`);
@@ -480,37 +520,36 @@ export class PubScene extends Phaser.Scene {
   }
 
   createFurniture() {
-    const g = this.add.graphics();
     this.layout.furniture.forEach(({ col, row }, index) => {
       const { x, y } = this.project(col, row);
+      const g = this.add.graphics().setDepth(500 + y + 16);
       g.fillStyle(0x17231d, 0.35);
-      g.fillEllipse(x, y + 9, 106, 35);
-      g.fillStyle(0x533926);
-      g.fillRect(x - 5, y - 4, 10, 30);
+      g.fillEllipse(x, y + 16, 55, 16);
+      g.fillStyle(0x493122);
+      g.fillEllipse(x, y + 9, 30, 10);
+      g.fillStyle(0x805a39);
+      g.fillRoundedRect(x - 4, y - 5, 8, 15, 2);
+      g.fillStyle(0x65452e);
+      g.fillEllipse(x, y - 7, 54, 18);
       g.fillStyle(index % 2 ? 0x9a6841 : 0x7d5236);
-      g.fillEllipse(x, y - 4, 84, 25);
+      g.fillEllipse(x, y - 13, 54, 18);
       g.lineStyle(2, 0xc18a4d, 0.9);
-      g.strokeEllipse(x, y - 4, 84, 25);
+      g.strokeEllipse(x, y - 13, 54, 18);
+      g.lineStyle(1, 0xd4a96b, 0.7);
+      g.lineBetween(x - 15, y - 17, x + 15, y - 17);
+      this.drawGlass(g, x, y - 15, "pils", 1, 0.8);
       this.solid.add(`${col},${row}`);
     });
-    g.lineStyle(5, 0x603e2a, 1);
-    g.lineBetween(50, 555, 1070, 555);
-    g.fillStyle(0x304b3b);
-    g.fillRoundedRect(44, 533, 1032, 34, 8);
-    g.lineStyle(2, 0xb17b43, 0.8);
-    g.strokeRoundedRect(44, 533, 1032, 34, 8);
-    this.add.text(560, 550, "DANSVLOER", { fontSize: "10px", color: "#d8c49e", letterSpacing: 3 }).setOrigin(0.5);
   }
 
   createPlayer() {
     this.player = new Character(this, { isPlayer: true });
     const { endCol } = this.getBarLayout();
-    const preferred = { col: endCol - 1.5, row: 0.5 };
+    const preferred = { col: endCol + 0.5, row: 0.5 };
     this.playerGrid = this.getBlocked(preferred.col, preferred.row)
       ? Array.from({ length: GRID.columns }, (_, col) => ({ col: col + 0.5, row: 0.5 }))
         .find(({ col, row }) => !this.getBlocked(col, row)) ?? preferred
       : preferred;
-    this.player.container.setDepth(500);
     this.placeCharacter(this.player, this.playerGrid);
     this.heldItemGraphic = this.add.graphics().setDepth(501);
   }
@@ -522,7 +561,7 @@ export class PubScene extends Phaser.Scene {
       const spot = CUSTOMER_SPOTS[i];
       const look = looks[i % looks.length];
       const character = new Character(this, { ...look, seed: i + 1 });
-      character.container.setDepth(490);
+      character.container.setDepth(500);
       const customer = {
         character,
         grid: { ...spot },
@@ -554,6 +593,10 @@ export class PubScene extends Phaser.Scene {
         bubble: this.add.text(0, 0, "", {
           fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold", color: "#263126",
           backgroundColor: "#fff1d2", padding: { x: 7, y: 5 }, align: "center", wordWrap: { width: 190 }
+        }).setOrigin(0.5).setDepth(850),
+        idLabel: this.add.text(0, 0, `LID ${i + 1}`, {
+          fontFamily: "Trebuchet MS, sans-serif", fontSize: "8px", fontStyle: "bold",
+          color: "#fff0d4", backgroundColor: "#26352d", padding: { x: 3, y: 2 }
         }).setOrigin(0.5).setDepth(850)
       };
       this.placeCharacter(character, ENTRY_SPOT);
@@ -589,6 +632,10 @@ export class PubScene extends Phaser.Scene {
   }
 
   refreshBubble(customer) {
+    const position = this.project(customer.grid.col, customer.grid.row);
+    customer.idLabel.setPosition(position.x, position.y - 72)
+      .setDepth(customer.character.container.depth + 1)
+      .setVisible(customer.arrived);
     if (!customer.arrived || !customer.order) {
       customer.bubble.setVisible(false);
       customer.iconBubble.setVisible(false);
@@ -608,7 +655,7 @@ export class PubScene extends Phaser.Scene {
     customer.bubble.setBackgroundColor(angry ? "#8a3028" : "#fff1d2");
     customer.bubble.setVisible(speaking);
     customer.iconBubble.setVisible(!customer.accepted && !customer.currentDrink && !customer.drinkQueue.length);
-    const { x, y } = this.project(customer.grid.col, customer.grid.row);
+    const { x, y } = position;
     const outward = x < GRID.originX ? -1 : 1;
     customer.bubble.setPosition(Phaser.Math.Clamp(x + outward * 82, 115, 1005), Phaser.Math.Clamp(y - 42, 92, 580));
     customer.iconBubble.setPosition(x, y - 112);
@@ -674,7 +721,7 @@ export class PubScene extends Phaser.Scene {
 
   placeCharacter(character, grid) {
     const { x, y } = this.project(grid.col, grid.row);
-    character.container.setPosition(x, y);
+    character.container.setPosition(x, y).setDepth(500 + y);
   }
 
   createHud() {
@@ -686,9 +733,10 @@ export class PubScene extends Phaser.Scene {
     this.hudLevel = this.add.text(22, 14, `LEVEL ${this.levelIndex + 1}  /  ${this.level.title.toUpperCase()}`, {
       fontSize: "13px", fontStyle: "bold", color: "#f5d477", letterSpacing: 1
     }).setDepth(1001);
-    this.hudPieces = this.add.text(22, 42, "PUZZEL  0 / 20", { fontSize: "12px", color: "#f7eedc" }).setDepth(1001);
+    this.hudPieces = this.add.text(22, 42, "DOEL: VUL DE PUZZEL  0 / 20", { fontSize: "12px", color: "#f7eedc" }).setDepth(1001);
     this.hudClock = this.add.text(390, 25, "DIENST  00:00", { fontSize: "13px", fontStyle: "bold", color: "#f7eedc" }).setDepth(1001);
-    this.hudHand = this.add.text(620, 25, "HAND: LEEG", { fontSize: "12px", color: "#cbd2c3" }).setDepth(1001);
+    this.hudTips = this.add.text(520, 25, "FOOI €0", { fontSize: "12px", color: "#f4c655" }).setDepth(1001);
+    this.hudHand = this.add.text(635, 25, "HAND: LEEG", { fontSize: "12px", color: "#cbd2c3" }).setDepth(1001);
     this.hudMood = this.add.text(850, 25, "GROUPIEBAR: GEZELLIG", { fontSize: "11px", color: "#b7d28c" }).setDepth(1001);
     this.pauseButton = this.add.text(1094, 25, "II", {
       fontSize: "16px", fontStyle: "bold", color: "#f4c655", backgroundColor: "#304438", padding: { x: 9, y: 5 }
@@ -696,7 +744,9 @@ export class PubScene extends Phaser.Scene {
     this.pauseButton.on("pointerdown", () => this.togglePause());
     this.orderMatsGraphic = this.add.graphics().setDepth(1002);
     this.orderMatLabels = [];
-    this.orderMatsTitle = this.add.text(24, 88, "AANGENOMEN BONNEN", {
+    this.orderMatCards = [];
+    this.orderSelectionGraphic = this.add.graphics().setDepth(852);
+    this.orderMatsTitle = this.add.text(24, 88, "BONNEN - KLIK OM HET LID TE VINDEN", {
       fontSize: "9px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1
     }).setDepth(1002);
     this.puzzleGraphics = this.add.graphics().setDepth(1001);
@@ -706,7 +756,18 @@ export class PubScene extends Phaser.Scene {
     this.feedbackText = this.add.text(560, 632, "", {
       fontSize: "12px", color: "#f5d477", backgroundColor: "#203229", padding: { x: 8, y: 5 }
     }).setOrigin(0.5).setDepth(1001).setVisible(false);
+    this.tutorialPanel = this.add.rectangle(560, 108, 520, 54, 0x1b2b23, 0.96)
+      .setStrokeStyle(1, 0xf4c655).setDepth(1004).setVisible(this.tutorialActive);
+    this.tutorialText = this.add.text(535, 108, "", {
+      fontSize: "10px", fontStyle: "bold", color: "#fff0d4", align: "center",
+      wordWrap: { width: 430 }
+    }).setOrigin(0.5).setDepth(1005).setVisible(this.tutorialActive);
+    this.tutorialSkip = this.add.text(785, 108, "OVERSLAAN", {
+      fontSize: "8px", fontStyle: "bold", color: "#f4c655"
+    }).setOrigin(0.5).setDepth(1006).setInteractive({ useHandCursor: true }).setVisible(this.tutorialActive);
+    this.tutorialSkip.on("pointerdown", () => this.finishTutorial(false));
     this.drawPuzzle();
+    if (this.tutorialActive) this.setTutorialStep(0);
   }
 
   drawPuzzle() {
@@ -726,7 +787,50 @@ export class PubScene extends Phaser.Scene {
       this.drawJigsawPiece(g, x + 12, y + 6, pieceColor, filled ? 1 : 0.55, (col + row) % 2 === 0, 0.9);
     }
     const pending = this.pendingPieces ? ` (+${this.pendingPieces})` : "";
-    this.hudPieces?.setText(`PUZZEL  ${this.pieces}${pending} / ${this.level.goal}`);
+    this.hudPieces?.setText(`DOEL: VUL DE PUZZEL  ${this.pieces}${pending} / ${this.level.goal}`);
+  }
+
+  setTutorialStep(step) {
+    this.tutorialStep = step;
+    const action = this.deviceMode === "phone" ? "BEDIEN" : "SPATIE";
+    const instructions = [
+      `1/3  Loop naar een Lid met een nieuwe bon en druk op ${action} om de bestelling op te nemen.`,
+      `2/3  Lees de bon linksboven. Pak het juiste glas en gebruik ${action} bij de bijpassende tap.`,
+      `3/3  Wacht tot het drankje vol is. Breng het naar hetzelfde Lid en druk op ${action} om te serveren.`
+    ];
+    this.tutorialText.setText(instructions[step]);
+  }
+
+  finishTutorial(showThanks) {
+    if (!this.tutorialActive) return;
+    this.tutorialActive = false;
+    this.tutorialSkip.setVisible(false);
+    try {
+      localStorage.setItem("groupieCookedTutorialComplete", "1");
+    } catch (error) {
+      console.warn("Could not save GroupieCooked tutorial progress.", error);
+    }
+    if (!showThanks) {
+      this.tutorialPanel.setVisible(false);
+      this.tutorialText.setVisible(false);
+      return;
+    }
+    this.tutorialText.setText("Goed gedaan! Maak bestellingen compleet om alle 20 puzzelstukken te verdienen.");
+    this.time.delayedCall(5000, () => {
+      this.tutorialPanel.setVisible(false);
+      this.tutorialText.setVisible(false);
+    });
+  }
+
+  drawSelectedOrderHighlight() {
+    const g = this.orderSelectionGraphic;
+    g.clear();
+    const customer = this.selectedOrderCustomer;
+    if (!customer?.order || this.elapsed >= this.orderHighlightUntil) return;
+    const p = this.project(customer.grid.col, customer.grid.row);
+    const pulse = 34 + Math.sin(this.elapsed * 10) * 3;
+    g.lineStyle(4, 0xf4c655, 0.95);
+    g.strokeCircle(p.x, p.y - 14, pulse);
   }
 
   drawJigsawPiece(g, x, y, color, alpha = 1, protrudesTop = true, scale = 1) {
@@ -793,6 +897,7 @@ export class PubScene extends Phaser.Scene {
       this.updateTrayFreshness(seconds);
       this.updateBarFreshness(seconds);
       this.updateOrders(seconds);
+      this.updateWorldDepths();
       this.updateCheers(seconds);
       this.updateFryer(seconds);
       this.updatePour(seconds);
@@ -811,12 +916,12 @@ export class PubScene extends Phaser.Scene {
     if (this.keys.D.isDown || this.cursors.right.isDown || this.virtualMove.right) screenX += 1;
     if (this.keys.W.isDown || this.cursors.up.isDown || this.virtualMove.up) screenY -= 1;
     if (this.keys.S.isDown || this.cursors.down.isDown || this.virtualMove.down) screenY += 1;
-    let dc = (screenX + screenY) / 2;
-    let dr = (screenY - screenX) / 2;
+    let dc = screenX;
+    let dr = screenY;
     if (!dc && !dr) return;
     const magnitude = Math.hypot(dc, dr);
-    dc = dc / magnitude * 3.3 * seconds;
-    dr = dr / magnitude * 3.3 * seconds;
+    dc = dc / magnitude * 2.8 * seconds;
+    dr = dr / magnitude * 2.8 * seconds;
     const nextCol = Phaser.Math.Clamp(this.playerGrid.col + dc, 0.45, GRID.columns - 0.45);
     const nextRow = Phaser.Math.Clamp(this.playerGrid.row + dr, 0.45, GRID.rows - 0.45);
     if (!this.getBlocked(nextCol, this.playerGrid.row)) this.playerGrid.col = nextCol;
@@ -826,6 +931,16 @@ export class PubScene extends Phaser.Scene {
     this.placeCharacter(this.player, this.playerGrid);
     this.player.container.y += Math.sin(this.elapsed * 16) * 1.4;
     this.player.container.setDepth(500 + this.player.container.y);
+  }
+
+  updateWorldDepths() {
+    this.customers.forEach((customer) => {
+      if (!customer.arrived && !customer.arriving) return;
+      const depth = 500 + customer.character.container.y;
+      customer.character.container.setDepth(depth);
+      customer.idLabel.setDepth(depth + 1);
+      customer.drinkGraphic.setDepth(depth + 1);
+    });
   }
 
   updateTrayFreshness(seconds) {
@@ -843,12 +958,13 @@ export class PubScene extends Phaser.Scene {
 
   updateBarFreshness(seconds) {
     let visualChanged = false;
-    [this.barStock, this.handItem?.unassigned ? this.handItem : null].forEach((item) => {
+    const storedDrinks = this.barStocks.map((stock) => stock.item);
+    [...storedDrinks, this.handItem?.unassigned ? this.handItem : null].forEach((item) => {
       if (!item || item.stale) return;
       item.age = (item.age ?? 0) + seconds;
       if (item.age >= 60) {
         item.stale = true;
-        if (item === this.barStock) visualChanged = true;
+        if (storedDrinks.includes(item)) visualChanged = true;
       }
     });
     if (visualChanged) this.updateBarStockVisuals();
@@ -912,7 +1028,7 @@ export class PubScene extends Phaser.Scene {
       const dance = customer.dancing ? Math.sin(this.elapsed * 12 + customer.index) * 7 : Math.sin(this.elapsed * 3 + customer.index) * 1.2;
       customer.character.container.y = base.y + dance;
       customer.character.container.setRotation(customer.dancing ? Math.sin(this.elapsed * 9 + customer.index) * 0.13 : 0);
-      customer.character.container.setDepth(490 + customer.character.container.y);
+      customer.character.container.setDepth(500 + customer.character.container.y);
       this.refreshBubble(customer);
     });
   }
@@ -1021,7 +1137,7 @@ export class PubScene extends Phaser.Scene {
     }
     const point = this.project(customer.grid.col, customer.grid.row);
     customer.character.container.setPosition(point.x, point.y);
-    customer.character.container.setDepth(490 + point.y);
+    customer.character.container.setDepth(500 + point.y);
   }
 
   updateMemberDrink(customer, seconds) {
@@ -1113,13 +1229,15 @@ export class PubScene extends Phaser.Scene {
       this.trayItems.push({ productId, customer, orderItem, age: 0, stale: false });
       this.handItem = null;
       this.updateTrayVisuals();
-      this.say(orderItem ? `${PRODUCTS[productId].name} staat op het bierblad.` : `Vers ${PRODUCTS[productId].name} staat op het bierblad.`);
+      this.say(orderItem ? `${PRODUCTS[productId].name} staat op het bierblad.` : `Vers ${PRODUCTS[productId].name} staat op het bierblad.`, "success");
+      if (this.tutorialActive && this.tutorialStep === 1) this.setTutorialStep(2);
       return;
     }
     this.handItem = { kind: "drink", productId, customer, orderItem, unassigned: !orderItem, age: 0, stale: false };
     this.say(orderItem
       ? `${PRODUCTS[productId].name} is vol. Breng het naar het Lid.`
-      : `${PRODUCTS[productId].name} is vol. Serveer het of zet het op de bar.`);
+      : `${PRODUCTS[productId].name} is vol. Serveer het of zet het op de bar.`, "success");
+    if (this.tutorialActive && this.tutorialStep === 1) this.setTutorialStep(2);
   }
 
   drawHeldItem() {
@@ -1156,12 +1274,14 @@ export class PubScene extends Phaser.Scene {
     const minutes = String(Math.floor(total / 60)).padStart(2, "0");
     const seconds = String(total % 60).padStart(2, "0");
     this.hudClock.setText(`DIENST  ${minutes}:${seconds}`);
+    this.hudTips.setText(`FOOI €${this.tips}`);
     this.hudHand.setText(this.trayEquipped ? `BLAD ${this.trayItems.length}/12${this.handItem ? ` + ${this.handLabel(this.handItem)}` : ""}` : `HAND: ${this.handItem ? this.handLabel(this.handItem) : "LEEG"}`);
     const anger = Math.max(...this.customers.filter((c) => c.order).map((c) => c.wait), 0);
     this.hudMood.setText(anger > 58 ? "GROUPIEBAR: ONGEDULDIG" : "GROUPIEBAR: GEZELLIG");
     this.hudMood.setColor(anger > 58 ? "#f0785d" : "#b7d28c");
     this.drawOrderMats();
-    if (this.feedbackTime > 0) this.feedbackTime -= 1 / 60;
+    this.drawSelectedOrderHighlight();
+    this.feedbackTime = Math.max(0, this.feedbackTime - deltaSeconds);
     this.feedbackText.setVisible(this.feedbackTime > 0);
     this.feedbackText.setText(this.feedbackTime > 0 ? this.feedback : "");
     this.drawPuzzle();
@@ -1170,17 +1290,19 @@ export class PubScene extends Phaser.Scene {
   drawOrderMats() {
     const g = this.orderMatsGraphic;
     g.clear();
-    const accepted = this.customers.filter((customer) => customer.accepted && customer.order);
-    accepted.forEach((customer, index) => {
+    const orders = this.customers.filter((customer) => customer.arrived && customer.order);
+    orders.forEach((customer, index) => {
       const x = 25 + index * 88;
       const y = 116;
+      const accepted = customer.accepted;
+      const selected = this.selectedOrderCustomer === customer;
       g.fillStyle(0x101915, 0.3);
       g.fillCircle(x + 37, y + 38, 38);
-      g.fillStyle(0x382a22);
+      g.fillStyle(accepted ? 0x382a22 : 0x304438);
       g.fillCircle(x + 35, y + 35, 36);
-      g.lineStyle(2, 0xc49861, 0.95);
+      g.lineStyle(selected ? 4 : 2, selected ? 0xffffff : accepted ? 0xe84f3b : 0xf4c655, 0.95);
       g.strokeCircle(x + 35, y + 35, 33);
-      g.fillStyle(0xd90000, 0.9);
+      g.fillStyle(accepted ? 0x9c3028 : 0x667847, 0.96);
       g.fillCircle(x + 35, y + 35, 25);
       customer.order.items.forEach((item, itemIndex, items) => {
         const iconX = x + 35 + (itemIndex - (items.length - 1) / 2) * 17;
@@ -1197,15 +1319,39 @@ export class PubScene extends Phaser.Scene {
         g.lineStyle(1, item.prepared || item.delivered ? 0xfff3d9 : 0x583128, 1);
         g.strokeCircle(iconX, iconY, 6);
       });
+      if (!this.orderMatCards[index]) {
+        const card = this.add.rectangle(0, 0, 78, 144, 0xffffff, 0.001)
+          .setDepth(1004).setInteractive({ useHandCursor: true });
+        card.on("pointerdown", () => {
+          if (card.customer?.order) this.selectOrder(card.customer);
+        });
+        this.orderMatCards[index] = card;
+      }
+      this.orderMatCards[index].customer = customer;
+      this.orderMatCards[index].setPosition(x + 35, y + 82).setVisible(true);
       if (!this.orderMatLabels[index]) {
         this.orderMatLabels[index] = this.add.text(0, 0, "", {
-          fontSize: "9px", fontStyle: "bold", color: "#fff0d4", backgroundColor: "#26352d", padding: { x: 3, y: 2 }
-        }).setDepth(1003);
+          fontSize: "8px", fontStyle: "bold", color: "#fff0d4", backgroundColor: "#26352d",
+          padding: { x: 3, y: 2 }, align: "center", lineSpacing: 1, wordWrap: { width: 84 }
+        }).setDepth(1005);
       }
-      this.orderMatLabels[index].setText(`LID ${customer.index + 1}`).setPosition(x + 35, y + 71).setOrigin(0.5).setVisible(true);
+      const items = customer.order.items.map((item) => PRODUCTS[item.productId].name).join(" + ");
+      const status = `${accepted ? "AANGENOMEN" : "NIEUW"}${selected ? " - GEKOZEN" : ""}`;
+      const label = this.orderMatLabels[index];
+      const labelText = `LID ${customer.index + 1} - ${status}\n${items}`;
+      if (label.text !== labelText) label.setText(labelText);
+      label.setPosition(x + 35, y + 77).setOrigin(0.5, 0).setVisible(true);
     });
-    this.orderMatLabels.slice(accepted.length).forEach((label) => label.setVisible(false));
-    this.orderMatsTitle.setVisible(accepted.length > 0);
+    this.orderMatCards.slice(orders.length).forEach((card) => card.setVisible(false));
+    this.orderMatLabels.slice(orders.length).forEach((label) => label.setVisible(false));
+    this.orderMatsTitle.setVisible(orders.length > 0);
+  }
+
+  selectOrder(customer) {
+    this.selectedOrderCustomer = customer;
+    this.orderHighlightUntil = this.elapsed + 3;
+    if (customer.accepted) this.activeCustomer = customer;
+    this.say(`Bon van Lid ${customer.index + 1} geselecteerd.`, "success");
   }
 
   handLabel(item) {
@@ -1225,13 +1371,16 @@ export class PubScene extends Phaser.Scene {
       return;
     }
     if (!target || this.paused) {
-      this.prompt.setText(this.paused ? "" : "WASD / PIJLTJES = SCHERMRICHTING");
+      this.prompt.setText(this.paused ? "" : this.touchAction
+        ? "LINKS: LOPEN  ·  RECHTS: BEDIEN"
+        : "WASD / PIJLTJES = LOPEN");
       return;
     }
     const p = this.project(target.col, target.row);
     this.interactionGraphic.lineStyle(2, 0xf4c655, 0.95);
     this.interactionGraphic.strokeCircle(p.x, p.y - 14, 27 + Math.sin(this.elapsed * 5) * 2);
-    this.prompt.setText(`SPATIE  ${this.getActionLabel(target)}`);
+    const action = this.deviceMode === "phone" ? "BEDIEN" : "SPATIE";
+    this.prompt.setText(`${action}  ${this.getActionLabel(target)}`);
   }
 
   getTarget() {
@@ -1242,7 +1391,7 @@ export class PubScene extends Phaser.Scene {
         : this.stations;
     const targets = [
       ...availableStations.map((station) => ({ ...station, targetType: "station" })),
-      { ...this.barStockGrid, targetType: "barStock" },
+      ...this.barStocks.map((stock) => ({ col: stock.col, row: stock.row, stock, targetType: "barStock" })),
       ...this.customers.filter((c) => c.arrived && c.order).map((customer) => ({
         col: customer.grid.col, row: customer.grid.row, targetType: "customer", customer
       }))
@@ -1250,19 +1399,36 @@ export class PubScene extends Phaser.Scene {
     return targets
       .map((target) => ({ ...target, distance: Math.abs(target.col - this.playerGrid.col) + Math.abs(target.row - this.playerGrid.row) }))
       .filter((target) => target.distance < 1.55)
-      .sort((a, b) => a.distance - b.distance)[0] ?? null;
+      .sort((a, b) => {
+        if (a.distance !== b.distance) return a.distance - b.distance;
+        const aHasDrink = a.targetType === "barStock" && a.stock.item && !this.handItem;
+        const bHasDrink = b.targetType === "barStock" && b.stock.item && !this.handItem;
+        return Number(bHasDrink) - Number(aHasDrink);
+      })[0] ?? null;
+  }
+
+  isStationAccessible(station) {
+    const side = station.accessSide ?? "north";
+    if (side === "north") return this.playerGrid.row < station.row;
+    if (side === "east") return this.playerGrid.col > station.col;
+    if (side === "south") return this.playerGrid.row > station.row;
+    if (side === "west") return this.playerGrid.col < station.col;
+    return false;
   }
 
   getActionLabel(target) {
     if (target.targetType === "barStock") {
-      if (this.handItem?.kind === "drink") return this.barStock ? "BARPLEK VOL - BIER OPHALEN" : "BIER OP BAR ZETTEN";
-      return this.barStock ? "BIER VAN BAR PAKKEN" : "BARPLEK LEEG";
+      if (this.handItem?.kind === "drink") return target.stock.item ? "BARPLEK VOL - KIES EEN ANDERE" : "BIER OP BAR ZETTEN";
+      return target.stock.item ? "BIER VAN BAR PAKKEN" : "BARPLEK LEEG";
     }
     if (target.targetType === "customer") {
       if (!target.customer.accepted) return `BESTELLING OPNEMEN - LID ${target.customer.index + 1}`;
       if (this.trayEquipped && this.trayItems.some((item) => item.customer === target.customer)) return `BIER VAN BLAD - LID ${target.customer.index + 1}`;
       if (this.handItem) return `SERVEREN AAN LID ${target.customer.index + 1}`;
       return `BON BEKIJKEN - LID ${target.customer.index + 1}`;
+    }
+    if (["tap", "glass", "bottle"].includes(target.type) && !this.isStationAccessible(target)) {
+      return "ALLEEN PAKKEN VANAF DE PIJL";
     }
     const labels = {
       glass: "GLAS PAKKEN", tap: "BIER TAPPEN", bottle: "STROH INSCHENKEN",
@@ -1281,28 +1447,28 @@ export class PubScene extends Phaser.Scene {
       return;
     }
     if (target.targetType === "customer") this.interactCustomer(target.customer);
-    else if (target.targetType === "barStock") this.interactBarStock();
+    else if (target.targetType === "barStock") this.interactBarStock(target.stock);
     else this.interactStation(target);
   }
 
-  interactBarStock() {
+  interactBarStock(stock) {
     if (this.handItem?.kind === "drink") {
-      if (this.barStock) return this.say("De barplek is bezet. Haal eerst dat biertje op.");
-      this.barStock = this.handItem;
+      if (stock.item) return this.say("Deze barplek is bezet. Kies een lege plek.");
+      stock.item = this.handItem;
       this.handItem = null;
       this.updateBarStockVisuals();
       this.updateTrayVisuals();
-      return this.say(`${PRODUCTS[this.barStock.productId].name} op de bar gezet. Er past één biertje op.`);
+      return this.say(`${PRODUCTS[stock.item.productId].name} op deze barplek gezet.`);
     }
     if (this.handItem) return this.say("Alleen een vol biertje kan op de barplek.");
-    if (!this.barStock) return this.say("De barplek is leeg.");
-    if (this.barStock.stale || this.barStock.age >= 60) {
-      this.barStock = null;
+    if (!stock.item) return this.say("Deze barplek is leeg.");
+    if (stock.item.stale || stock.item.age >= 60) {
+      stock.item = null;
       this.updateBarStockVisuals();
       return this.say("Dat bier is dood ouwe. Het is weggegooid.");
     }
-    this.handItem = this.barStock;
-    this.barStock = null;
+    this.handItem = stock.item;
+    stock.item = null;
     this.updateBarStockVisuals();
     this.updateTrayVisuals();
     this.say(`${PRODUCTS[this.handItem.productId].name} van de bar gepakt.`);
@@ -1319,8 +1485,9 @@ export class PubScene extends Phaser.Scene {
       customer.accepted = true;
       customer.wait = 0;
       this.activeCustomer = customer;
-      this.say(`Bestelling opgenomen voor Lid ${customer.index + 1}: ${customer.order.items.map((item) => PRODUCTS[item.productId].name).join(" + ")}.`);
+      this.say(`Bestelling opgenomen voor Lid ${customer.index + 1}: ${customer.order.items.map((item) => PRODUCTS[item.productId].name).join(" + ")}.`, "success");
       this.refreshBubble(customer);
+      if (this.tutorialActive && this.tutorialStep === 0) this.setTutorialStep(1);
       return;
     }
     this.activeCustomer = customer;
@@ -1365,7 +1532,7 @@ export class PubScene extends Phaser.Scene {
       if (match && unassignedDrink) match.prepared = true;
     }
     if (!match) {
-      this.say("Dat klopt niet met deze bestelling. Het item blijft in je hand.");
+      this.say("Dat klopt niet met deze bestelling. Het item blijft in je hand.", "error");
       return;
     }
     match.delivered = true;
@@ -1379,12 +1546,15 @@ export class PubScene extends Phaser.Scene {
       }
     }
     if (!this.trayEquipped || this.handItem) this.handItem = null;
-    if (!customer.dancing) this.say(`${PRODUCTS[match.productId].name} geserveerd!`);
+    if (!customer.dancing) this.say(`${PRODUCTS[match.productId].name} geserveerd!`, "success");
     if (customer.order.items.every((item) => item.delivered)) this.finishOrder(customer);
   }
 
   interactStation(station) {
     if (station.type === "tray") return this.interactTray();
+    if (["tap", "glass", "bottle"].includes(station.type) && !this.isStationAccessible(station)) {
+      return this.say("Ga aan de kant van de pijl staan om deze werkplek te gebruiken.", "error");
+    }
     if (station.type === "bin") {
       if (!this.handItem) return this.say("De afvalbak is leeg.");
       this.handItem = null;
@@ -1426,16 +1596,16 @@ export class PubScene extends Phaser.Scene {
 
   useTap(productId) {
     if (this.handItem?.kind !== "glass") return this.say("Pak eerst het juiste glas uit het glazenrek.");
-    if (this.handItem.productId === "stroh") return this.say("Stroh 80 komt uit de fles, niet uit de biertap.");
-    if (this.handItem.productId !== productId) return this.say(`Verkeerd glas. Pak een ${PRODUCTS[productId].glass}.`);
+    if (this.handItem.productId === "stroh") return this.say("Stroh 80 komt uit de fles, niet uit de biertap.", "error");
+    if (this.handItem.productId !== productId) return this.say(`Verkeerd glas. Pak een ${PRODUCTS[productId].glass}.`, "error");
     const item = this.activeCustomer?.order?.items.find((entry) => entry.productId === productId && !entry.prepared && !entry.delivered) ?? null;
     this.handItem = { kind: "pouring", productId, fill: 0, elapsed: 0, orderItem: item, customer: item ? this.activeCustomer : null, onTray: this.trayEquipped };
     this.say(`${PRODUCTS[productId].name} wordt getapt...`);
   }
 
   useBottle(productId) {
-    if (this.handItem?.kind !== "glass" || this.handItem.productId !== productId) return this.say(`Pak eerst het ${PRODUCTS[productId].glass}.`);
-    if (productId !== "stroh") return this.say("Deze fles hoort niet bij dit drankje.");
+    if (this.handItem?.kind !== "glass" || this.handItem.productId !== productId) return this.say(`Pak eerst het ${PRODUCTS[productId].glass}.`, "error");
+    if (productId !== "stroh") return this.say("Deze fles hoort niet bij dit drankje.", "error");
     const item = this.activeCustomer?.order?.items.find((entry) => entry.productId === "stroh" && !entry.prepared && !entry.delivered) ?? null;
     this.handItem = { kind: "pouring", productId, fill: 0, elapsed: 0, orderItem: item, customer: item ? this.activeCustomer : null, onTray: this.trayEquipped };
     this.say("Stroh 80 wordt ingeschonken...");
@@ -1484,6 +1654,9 @@ export class PubScene extends Phaser.Scene {
   finishOrder(customer) {
     const size = customer.order.items.length;
     const earned = Math.min(3, size, this.level.goal - this.pieces - this.pendingPieces);
+    const tip = customer.wait < 20 ? 3 : customer.wait < 35 ? 2 : customer.wait < 50 ? 1 : 0;
+    this.tips += tip;
+    this.ordersServed += 1;
     customer.order = null;
     customer.accepted = false;
     customer.wait = 0;
@@ -1491,8 +1664,10 @@ export class PubScene extends Phaser.Scene {
     customer.orderAtBar = false;
     customer.bubble.setVisible(false);
     if (this.activeCustomer === customer) this.activeCustomer = null;
+    if (this.selectedOrderCustomer === customer) this.selectedOrderCustomer = null;
     this.launchPuzzlePieces(customer, earned);
-    this.say(`Bon compleet: ${earned} puzzelstuk${earned === 1 ? "" : "ken"} verdiend!`);
+    this.say(`Bon compleet: ${earned} puzzelstuk${earned === 1 ? "" : "ken"} verdiend. Fooi +€${tip}!`, "success");
+    if (this.tutorialActive && this.tutorialStep === 2) this.finishTutorial(true);
   }
 
   completeLevel() {
@@ -1510,11 +1685,18 @@ export class PubScene extends Phaser.Scene {
     g.fillRoundedRect(328, 228, 464, 264, 9);
     this.add.text(560, 286, "DIENST GESLAAGD", { fontSize: "16px", fontStyle: "bold", color: "#f4c655", letterSpacing: 3 }).setOrigin(0.5).setDepth(1201);
     this.add.text(560, 337, "De puzzel is compleet!", { fontFamily: "Georgia, serif", fontSize: "36px", color: "#f7eedc" }).setOrigin(0.5).setDepth(1201);
+    const total = Math.floor(this.elapsed);
+    const duration = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+    this.add.text(560, 382, `BONNEN ${this.ordersServed}  ·  FOOI €${this.tips}  ·  DIENST ${duration}`, {
+      fontSize: "13px", fontStyle: "bold", color: "#d8dfce"
+    }).setOrigin(0.5).setDepth(1201);
     const nextLabel = this.levelIndex < LEVELS.length - 1 ? "VOLGEND LEVEL" : "TERUG NAAR MENU";
     const button = this.add.rectangle(560, 427, 230, 52, 0xe84f3b).setDepth(1201).setInteractive({ useHandCursor: true });
     this.add.text(560, 427, nextLabel, { fontSize: "14px", fontStyle: "bold", color: "#fff5df", letterSpacing: 1 }).setOrigin(0.5).setDepth(1202);
     button.on("pointerdown", () => {
-      if (this.levelIndex < LEVELS.length - 1) this.scene.restart({ level: this.levelIndex + 1 });
+      if (this.levelIndex < LEVELS.length - 1) {
+        this.scene.restart({ level: this.levelIndex + 1, deviceMode: this.deviceMode });
+      }
       else this.scene.start("menu");
     });
   }
@@ -1544,8 +1726,20 @@ export class PubScene extends Phaser.Scene {
     }
   }
 
-  say(message) {
+  say(message, tone = "neutral") {
     this.feedback = message;
     this.feedbackTime = 3.2;
+    const color = tone === "success" ? "#a8d58a" : tone === "error" ? "#ff8b79" : "#f5d477";
+    this.feedbackText?.setColor(color);
+    if (this.feedbackText) {
+      this.tweens.killTweensOf(this.feedbackText);
+      this.feedbackText.setScale(tone === "neutral" ? 1 : 1.12);
+      this.tweens.add({
+        targets: this.feedbackText,
+        scale: 1,
+        duration: tone === "neutral" ? 140 : 230,
+        ease: "Back.easeOut"
+      });
+    }
   }
 }
