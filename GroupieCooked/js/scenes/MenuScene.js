@@ -58,6 +58,12 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "15px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 2
     }).setOrigin(0.5);
     play.on("pointerdown", () => this.scene.start("layout", { level: this.level }));
+    const preview = this.add.rectangle(width / 2 - 215, 482, 160, 58, 0x405444)
+      .setStrokeStyle(1, 0x9ca981).setInteractive({ useHandCursor: true });
+    this.add.text(width / 2 - 215, 482, "CAMERA-VOORBEELD", {
+      fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold", color: "#f7eedc", letterSpacing: 1
+    }).setOrigin(0.5);
+    preview.on("pointerdown", () => this.scene.start("topdown-preview", { level: this.level }));
     const help = this.add.rectangle(width / 2 + 205, 482, 150, 58, 0x405444)
       .setStrokeStyle(1, 0x9ca981).setInteractive({ useHandCursor: true });
     this.add.text(width / 2 + 205, 482, "UITLEG", {
