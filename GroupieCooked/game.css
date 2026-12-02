@@ -31,9 +31,10 @@ body[data-device-mode="phone"] .game-shell {
 body[data-device-mode="phone"] .game-topline,
 body[data-device-mode="phone"] .game-caption { display: none; }
 body[data-device-mode="phone"] #game-container {
-  width: min(100vw, calc(100svh * 14 / 9));
-  height: min(100svh, calc(100vw * 9 / 14));
-  aspect-ratio: 14 / 9;
+  display: block;
+  width: 100vw;
+  height: 100svh;
+  aspect-ratio: auto;
   border: 0;
   box-shadow: none;
   touch-action: none;

@@ -93,16 +93,8 @@ export class PubScene extends Phaser.Scene {
         ? "Loop naar een Lid en gebruik spatie (P1) of Enter (P2) om de bestelling op te nemen."
         : "Loop naar een Lid en druk op spatie om de bestelling op te nemen.";
     this.feedbackTime = 5;
-    this.tutorialActive = false;
+    this.tutorialActive = data.tutorialEnabled === true;
     this.tutorialStep = 0;
-    if (this.levelIndex === 0) {
-      try {
-        this.tutorialActive = localStorage.getItem("groupieCookedTutorialComplete") !== "1";
-      } catch (error) {
-        console.warn("Could not check whether the GroupieCooked tutorial was completed.", error);
-        this.tutorialActive = true;
-      }
-    }
     this.cheersCooldown = Phaser.Math.FloatBetween(35, 55);
     this.activeCheers = null;
     this.solid = new Set();
@@ -120,6 +112,7 @@ export class PubScene extends Phaser.Scene {
     this.cursors = this.input.keyboard.createCursorKeys();
     this.spaceKey = this.keys.SPACE;
     this.enterKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
+    this.input.addPointer(1);
     this.virtualMove = { up: false, down: false, left: false, right: false };
     this.virtualStick = { x: 0, y: 0 };
     this.createTouchControls();
@@ -139,13 +132,13 @@ export class PubScene extends Phaser.Scene {
   createTouchControls() {
     const touchMode = this.deviceMode === "phone";
     if (!touchMode) return;
-    this.stickCenter = { x: 112, y: 600 };
-    this.stickMax = 46;
-    this.stickBase = this.add.rectangle(this.stickCenter.x, this.stickCenter.y, 94, 94, 0x26392e, 0.92)
+    this.stickCenter = { x: 72, y: 648 };
+    this.stickMax = 42;
+    this.stickBase = this.add.rectangle(this.stickCenter.x, this.stickCenter.y, 82, 82, 0x26392e, 0.92)
       .setAngle(45).setStrokeStyle(3, 0xc9d2b8).setInteractive();
-    this.stickCenterGraphic = this.add.circle(this.stickCenter.x, this.stickCenter.y, 53, 0x30483a, 0.48)
+    this.stickCenterGraphic = this.add.circle(this.stickCenter.x, this.stickCenter.y, 48, 0x30483a, 0.48)
       .setStrokeStyle(2, 0xf4c655, 0.8);
-    this.stickThumb = this.add.circle(this.stickCenter.x, this.stickCenter.y, 22, 0xe84f3b, 1)
+    this.stickThumb = this.add.circle(this.stickCenter.x, this.stickCenter.y, 20, 0xe84f3b, 1)
       .setStrokeStyle(3, 0xffdf9a).setInteractive();
     this.stickBase.on("pointerdown", (pointer) => this.startVirtualStick(pointer));
     this.stickThumb.on("pointerdown", (pointer) => this.startVirtualStick(pointer));
@@ -156,8 +149,8 @@ export class PubScene extends Phaser.Scene {
       if (this.stickPointerId === pointer.id) this.releaseVirtualMove();
     });
 
-    const actionBg = this.add.circle(1040, 616, 54, 0xe84f3b, 0.96).setStrokeStyle(3, 0xffdf9a).setInteractive();
-    const actionLabel = this.add.text(1040, 616, "BEDIEN", { fontSize: "11px", fontStyle: "bold", color: "#fff8e9" }).setOrigin(0.5);
+    const actionBg = this.add.circle(1048, 648, 46, 0xe84f3b, 0.96).setStrokeStyle(3, 0xffdf9a).setInteractive();
+    const actionLabel = this.add.text(1048, 648, "BEDIEN", { fontSize: "11px", fontStyle: "bold", color: "#fff8e9" }).setOrigin(0.5);
     actionBg.on("pointerdown", () => this.interact());
     this.touchAction = this.add.container(0, 0, [this.stickBase, this.stickCenterGraphic, this.stickThumb, actionBg, actionLabel]).setDepth(1402);
   }
@@ -1843,7 +1836,10 @@ export class PubScene extends Phaser.Scene {
     button.on("pointerdown", () => {
       if (this.levelIndex < LEVELS.length - 1) {
         this.scene.restart({
-          level: this.levelIndex + 1, deviceMode: this.deviceMode, playerCount: this.playerCount
+          level: this.levelIndex + 1,
+          deviceMode: this.deviceMode,
+          playerCount: this.playerCount,
+          tutorialEnabled: this.tutorialEnabled
         });
       }
       else this.scene.start("menu");

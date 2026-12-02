@@ -6,6 +6,7 @@ export class MenuScene extends Phaser.Scene {
     this.level = 0;
     this.deviceMode = null;
     this.playerCount = 1;
+    this.tutorialEnabled = false;
   }
 
   create() {
@@ -97,36 +98,42 @@ export class MenuScene extends Phaser.Scene {
       this.playerCountButtons[count] = { button, label: buttonLabel };
     });
     this.updatePlayerCountButtons();
+    this.tutorialButton = this.add.rectangle(width / 2, 543, 250, 32, 0x405444)
+      .setInteractive({ useHandCursor: true });
+    this.tutorialLabel = this.add.text(width / 2, 543, "", {
+      fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold",
+      color: "#f7eedc", letterSpacing: 1
+    }).setOrigin(0.5);
+    this.tutorialButton.on("pointerdown", () => {
+      this.tutorialEnabled = !this.tutorialEnabled;
+      this.updateTutorialButton();
+    });
+    this.updateTutorialButton();
     const playX = width / 2 - 120;
     const helpX = width / 2 + 120;
-    const play = this.add.rectangle(playX, 567, 214, 54, 0xe84f3b).setInteractive({ useHandCursor: true });
-    this.add.text(playX, 567, "BAR INDELEN", {
+    const play = this.add.rectangle(playX, 585, 214, 50, 0xe84f3b).setInteractive({ useHandCursor: true });
+    this.add.text(playX, 585, "BAR INDELEN", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "15px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 2
     }).setOrigin(0.5);
     play.on("pointerdown", () => this.scene.start("layout", {
-      level: this.level, deviceMode: this.deviceMode, playerCount: this.playerCount
+      level: this.level,
+      deviceMode: this.deviceMode,
+      playerCount: this.playerCount,
+      tutorialEnabled: this.tutorialEnabled
     }));
-    const help = this.add.rectangle(helpX, 567, 160, 54, 0x405444)
+    const help = this.add.rectangle(helpX, 585, 160, 50, 0x405444)
       .setStrokeStyle(1, 0x9ca981).setInteractive({ useHandCursor: true });
-    this.add.text(helpX, 567, "UITLEG", {
+    this.add.text(helpX, 585, "UITLEG", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "14px", fontStyle: "bold", color: "#f7eedc", letterSpacing: 2
     }).setOrigin(0.5);
     help.on("pointerdown", () => this.showHelp());
-    this.controlHint = this.add.text(width / 2, 623, "", {
+    this.controlHint = this.add.text(width / 2, 627, "", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "11px", color: "#9ba99b", letterSpacing: 1
     }).setOrigin(0.5);
     this.updateControlHint();
-    this.add.text(width / 2, height - 33, "Een studentenkroeg op een drukke avond", {
+    this.add.text(width / 2, height - 17, "Een studentenkroeg op een drukke avond", {
       fontFamily: "Georgia, serif", fontSize: "14px", fontStyle: "italic", color: "#7f9182"
     }).setOrigin(0.5);
-    let introSeen = false;
-    try {
-      introSeen = sessionStorage.getItem("groupieCookedIntroSeen") === "1";
-      if (!introSeen) sessionStorage.setItem("groupieCookedIntroSeen", "1");
-    } catch (error) {
-      console.warn("Could not check whether the GroupieCooked introduction was already shown.", error);
-    }
-    if (!introSeen) this.time.delayedCall(0, () => this.showHelp());
   }
 
   setDeviceMode(mode) {
@@ -165,6 +172,11 @@ export class MenuScene extends Phaser.Scene {
     this.controlHint?.setText(this.deviceMode === "phone"
       ? "TELEFOON: HORIZONTAAL · JOYSTICK LINKS · BEDIEN RECHTS"
       : "LAPTOP: 1P WASD / PIJLTJES + SPATIE · 2P WASD + SPATIE / PIJLTJES + ENTER");
+  }
+
+  updateTutorialButton() {
+    this.tutorialLabel?.setText(`TUTORIAL: ${this.tutorialEnabled ? "AAN" : "UIT"}`);
+    this.tutorialButton?.setStrokeStyle(2, this.tutorialEnabled ? 0xf4c655 : 0x9ca981);
   }
 
   updateDeviceModeButtons() {

@@ -21,6 +21,7 @@ export class LayoutScene extends Phaser.Scene {
     this.levelIndex = data.level ?? 0;
     this.deviceMode = data.deviceMode ?? "laptop";
     this.playerCount = data.playerCount === 2 && this.deviceMode === "laptop" ? 2 : 1;
+    this.tutorialEnabled = data.tutorialEnabled === true;
     this.level = LEVELS[this.levelIndex];
     this.layout = loadBarLayout(this.levelIndex, this.level);
   }
@@ -280,7 +281,10 @@ export class LayoutScene extends Phaser.Scene {
     try {
       saveBarLayout(this.levelIndex, this.layout);
       this.scene.start("pub", {
-        level: this.levelIndex, deviceMode: this.deviceMode, playerCount: this.playerCount
+        level: this.levelIndex,
+        deviceMode: this.deviceMode,
+        playerCount: this.playerCount,
+        tutorialEnabled: this.tutorialEnabled
       });
     } catch (error) {
       console.error("Could not save the GroupieCooked bar layout.", error);
