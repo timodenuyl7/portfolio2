@@ -16,6 +16,7 @@ export class MenuScene extends Phaser.Scene {
       : "laptop";
     if (this.deviceMode === "phone") this.playerCount = 1;
     document.body.dataset.deviceMode = this.deviceMode;
+    delete document.body.dataset.phoneControls;
     this.scale.refresh();
     const g = this.add.graphics();
     g.fillGradientStyle(0x263c32, 0x263c32, 0x17241e, 0x17241e, 1);

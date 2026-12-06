@@ -21,20 +21,27 @@ body { background: var(--night); color: var(--cream); font-family: "Trebuchet MS
   #game-container { width: min(100%, calc((100svh - 120px) * 1.55556)); aspect-ratio: 14 / 9; }
   .game-caption { flex-wrap: wrap; gap: 5px 8px; padding-top: 6px; font-size: 9px; }
 }
+.phone-controls {
+  display: none;
+}
 body[data-device-mode="phone"] .game-shell {
+  position: relative;
   width: 100vw;
   height: 100svh;
   min-height: 0;
+  align-items: center;
   justify-content: center;
   padding: 0;
+  overflow: hidden;
 }
 body[data-device-mode="phone"] .game-topline,
 body[data-device-mode="phone"] .game-caption { display: none; }
 body[data-device-mode="phone"] #game-container {
-  display: block;
-  width: 100vw;
-  height: 100svh;
-  aspect-ratio: auto;
+  display: grid;
+  place-items: center;
+  width: min(100vw, calc(100svh * 14 / 9));
+  height: min(100svh, calc(100vw * 9 / 14));
+  aspect-ratio: 14 / 9;
   border: 0;
   box-shadow: none;
   touch-action: none;
@@ -45,6 +52,74 @@ body[data-device-mode="phone"] #game-container canvas {
   max-width: 100%;
   max-height: 100%;
   margin: 0 !important;
+}
+body[data-device-mode="phone"][data-phone-controls="active"] .phone-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: block;
+  pointer-events: none;
+}
+.phone-joystick,
+.phone-action-btn {
+  position: absolute;
+  top: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.phone-joystick {
+  left: var(--phone-left-offset, 48px);
+  width: var(--phone-control-size, 92px);
+  height: var(--phone-control-size, 92px);
+  transform: translate(-50%, -50%);
+}
+.phone-joystick-diamond {
+  position: absolute;
+  inset: 11%;
+  background: rgba(38, 57, 46, 0.92);
+  border: 3px solid #c9d2b8;
+  transform: rotate(45deg);
+}
+.phone-joystick-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(48, 72, 58, 0.48);
+  border: 2px solid rgba(244, 198, 85, 0.8);
+}
+.phone-joystick-thumb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 42%;
+  height: 42%;
+  border-radius: 50%;
+  background: #e84f3b;
+  border: 3px solid #ffdf9a;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.phone-action-btn {
+  right: var(--phone-right-offset, 48px);
+  width: var(--phone-control-size, 92px);
+  height: var(--phone-control-size, 92px);
+  border-radius: 50%;
+  background: rgba(232, 79, 59, 0.96);
+  border: 3px solid #ffdf9a;
+  color: #fff8e9;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: clamp(10px, calc(var(--phone-control-size, 92px) * 0.14), 13px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  transform: translate(50%, -50%);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.phone-action-btn:active {
+  background: #cf3d2a;
 }
 body[data-device-mode="laptop"] .game-shell {
   width: 100vw;

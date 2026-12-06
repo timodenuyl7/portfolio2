@@ -10,12 +10,21 @@ export class Character {
     this.art = scene.add.graphics();
     this.container.add(this.art);
     this.direction = "front";
+    this.cheering = false;
+    this.cheersSide = null;
     this.draw();
   }
 
   setDirection(direction) {
     if (this.direction === direction) return;
     this.direction = direction;
+    this.draw();
+  }
+
+  setCheering(active, side = null) {
+    if (this.cheering === active && this.cheersSide === side) return;
+    this.cheering = active;
+    this.cheersSide = side;
     this.draw();
   }
 
@@ -27,6 +36,8 @@ export class Character {
     g.fillStyle(0x272b27);
     g.fillRoundedRect(-10, -13, 8, 15, 3);
     g.fillRoundedRect(2, -13, 8, 15, 3);
+    const raiseLeft = this.cheering && this.cheersSide === "right";
+    const raiseRight = this.cheering && this.cheersSide !== "right";
     if (this.isPlayer) {
       g.fillStyle(0x111312);
       g.fillRoundedRect(-15, -43, 30, 34, 7);
@@ -61,11 +72,26 @@ export class Character {
       g.fillStyle(0xf3eddf);
       g.fillTriangle(-6, -43, 6, -43, 0, -36);
       g.fillStyle(0x111312);
-      g.fillRoundedRect(-21, -37, 7, 18, 3);
-      g.fillRoundedRect(14, -37, 7, 18, 3);
-      g.fillStyle(this.skin);
-      g.fillCircle(-17.5, -18, 3);
-      g.fillCircle(17.5, -18, 3);
+      if (raiseLeft) {
+        g.fillPoints([{ x: -14, y: -35 }, { x: -20, y: -32 }, { x: -27, y: -46 }, { x: -21, y: -49 }], true);
+        g.fillStyle(this.skin);
+        g.fillCircle(-24, -48, 3.2);
+        g.fillStyle(0x111312);
+      } else {
+        g.fillRoundedRect(-21, -37, 7, 18, 3);
+        g.fillStyle(this.skin);
+        g.fillCircle(-17.5, -18, 3);
+        g.fillStyle(0x111312);
+      }
+      if (raiseRight) {
+        g.fillPoints([{ x: 14, y: -35 }, { x: 20, y: -32 }, { x: 27, y: -46 }, { x: 21, y: -49 }], true);
+        g.fillStyle(this.skin);
+        g.fillCircle(24, -48, 3.2);
+      } else {
+        g.fillRoundedRect(14, -37, 7, 18, 3);
+        g.fillStyle(this.skin);
+        g.fillCircle(17.5, -18, 3);
+      }
     }
     if (this.gender === "vrouw") {
       g.fillStyle(this.hair);
@@ -88,11 +114,17 @@ export class Character {
       g.fillCircle(9, -54, 6);
     }
     if (this.direction !== "back") {
+      const faceOffset = this.direction === "left" ? -3 : this.direction === "right" ? 3 : 0;
       g.fillStyle(0x34251f);
-      g.fillCircle(-4, -50, 1.4);
-      g.fillCircle(4, -50, 1.4);
-      g.lineStyle(1.5, 0x9a5147, 1);
-      g.lineBetween(-2, -44, 2, -44);
+      g.fillCircle(-4 + faceOffset, -50, 1.4);
+      g.fillCircle(4 + faceOffset, -50, 1.4);
+      if (this.cheering) {
+        g.fillStyle(0x8a3028);
+        g.fillCircle(faceOffset, -44, 3);
+      } else {
+        g.lineStyle(1.5, 0x9a5147, 1);
+        g.lineBetween(-2 + faceOffset, -44, 2 + faceOffset, -44);
+      }
     }
   }
 

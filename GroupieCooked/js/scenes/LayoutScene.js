@@ -3,7 +3,6 @@ import { createDefaultLayout, loadBarLayout, saveBarLayout } from "../data/barLa
 import { drawBarTile } from "./barCounterGraphics.js";
 
 const GRID = { columns: 14, rows: 9, tileWidth: 64, tileHeight: 50, originX: 144, originY: 134 };
-const CUSTOMER_CELLS = new Set(["1,7", "2,5", "4,7", "6,8", "9,5", "11,7", "11,4", "9,8", "5,4", "6,5", "3,5", "1,8"]);
 const ACCESS_SIDES = ["north", "east", "south", "west"];
 const ACCESS_SIDE_VECTORS = {
   north: { x: 0, y: -1 },
@@ -27,6 +26,8 @@ export class LayoutScene extends Phaser.Scene {
   }
 
   create() {
+    delete document.body.dataset.phoneControls;
+    this.scale.refresh();
     this.add.rectangle(560, 360, 1120, 720, 0x18251f);
     this.input.dragDistanceThreshold = 5;
     this.input.dragTimeThreshold = 0;
@@ -34,7 +35,7 @@ export class LayoutScene extends Phaser.Scene {
     this.add.text(28, 22, `BAR INDELEN  /  LEVEL ${this.levelIndex + 1}`, {
       fontSize: "16px", fontStyle: "bold", color: "#f4c655", letterSpacing: 2
     });
-    this.add.text(28, 50, "Sleep de barvakken, werkplekken en tafels naar een tegel. Tap en glas kunnen op het barblad.", {
+    this.add.text(28, 50, "Sleep de barvakken, werkplekken en tafels vrij naar elke tegel. Tap, glas, fles en blad kunnen op het barblad.", {
       fontSize: "12px", color: "#f7eedc"
     });
     this.add.text(28, 70, "Selecteer tap/glas/fles en draai de pakzijde met R of DRAAI PIJL. De pijl toont waar je erbij kunt.", {
@@ -257,15 +258,13 @@ export class LayoutScene extends Phaser.Scene {
 
   canPlace(piece, position) {
     const { col, row } = position;
-    if (piece.kind === "counter" && (row < 1 || row > 3 || col < 1 || col > 12)) return false;
-    if (piece.kind === "station" && row > 3) return false;
-    if (piece.kind === "furniture" && (row < 4 || CUSTOMER_CELLS.has(`${col},${row}`))) return false;
+    if (col < 0 || col >= GRID.columns || row < 0 || row >= GRID.rows) return false;
     return !this.pieces.some((other) => {
       if (other.item === piece.item || other.item.col !== col || other.item.row !== row) return false;
       const stationType = piece.kind === "station" ? piece.item.type : other.item.type;
       const isStationCounterPair = (piece.kind === "station" && other.kind === "counter")
         || (piece.kind === "counter" && other.kind === "station");
-      return !(isStationCounterPair && ["tap", "glass", "bottle"].includes(stationType));
+      return !(isStationCounterPair && ["tap", "glass", "bottle", "tray"].includes(stationType));
     });
   }
 

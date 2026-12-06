@@ -122,7 +122,7 @@ function isValidLayout(layout, fallback) {
   const positionsAreValid = [...cellsByPosition.values()].every((items) =>
     items.length === 1 || (items.length === 2
       && items.some((item) => item.kind === "counter")
-      && items.some((item) => item.kind === "station" && ["tap", "glass", "bottle"].includes(item.type)))
+      && items.some((item) => item.kind === "station" && ["tap", "glass", "bottle", "tray"].includes(item.type)))
   );
   return stationsMatch && furnitureMatch && positionsAreValid;
 }
