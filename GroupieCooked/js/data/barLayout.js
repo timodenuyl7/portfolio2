@@ -2,6 +2,12 @@ import { PRODUCTS } from "./products.js";
 
 const GRID = { columns: 14, rows: 9 };
 const ACCESS_SIDES = ["north", "east", "south", "west"];
+const SIDE_VECTORS = {
+  north: { col: 0, row: -1 },
+  east: { col: 1, row: 0 },
+  south: { col: 0, row: 1 },
+  west: { col: -1, row: 0 }
+};
 
 export function createDefaultLayout(level) {
   const tileCount = Math.min(GRID.columns - 2, level.drinks.length * 2 + 2);
@@ -17,6 +23,15 @@ export function createDefaultLayout(level) {
       { id: `glass-${productId}`, name: productId === "pils" ? "GLAS: BIER" : `GLAS: ${product.short}`, type: "glass", productId, col: tapCol + 1, row: 3, accessSide: "north" }
     );
   });
+
+  if (level.snacks?.length) {
+    stations.push(
+      { id: "snacks", name: "SNACKBAK", type: "snacks", col: startCol + 1, row: 0 },
+      { id: "fryer", name: "FRITUUR", type: "fryer", col: startCol + 2, row: 0 },
+      { id: "plate", name: "BROODJE/BORD", type: "plate", col: startCol + 3, row: 0 }
+    );
+  }
+
   stations.push(
     { id: "beer-tray", name: "BIERBLAD", type: "tray", col: endCol - 1, row: 0 },
     { id: "bin", name: "AFVALBAK", type: "bin", col: 0, row: 0 }
@@ -87,6 +102,89 @@ export function saveBarLayout(levelIndex, layout) {
   localStorage.setItem(`groupieCookedLayout-${levelIndex}`, JSON.stringify(layout));
 }
 
+export function validateLayoutAccessibility(layout) {
+  const solid = new Set();
+  layout.counters.forEach(({ col, row }) => solid.add(`${col},${row}`));
+  layout.stations.forEach(({ col, row }) => solid.add(`${col},${row}`));
+  layout.furniture.forEach(({ col, row }) => solid.add(`${col},${row}`));
+
+  const inBounds = (col, row) => col >= 0 && col < GRID.columns && row >= 0 && row < GRID.rows;
+  const isFree = (col, row) => inBounds(col, row) && !solid.has(`${col},${row}`);
+
+  const visited = new Set();
+  const components = [];
+  for (let row = 0; row < GRID.rows; row += 1) {
+    for (let col = 0; col < GRID.columns; col += 1) {
+      const key = `${col},${row}`;
+      if (solid.has(key) || visited.has(key)) continue;
+      const queue = [{ col, row }];
+      const cells = new Set([key]);
+      visited.add(key);
+      for (let i = 0; i < queue.length; i += 1) {
+        const current = queue[i];
+        Object.values(SIDE_VECTORS).forEach((vec) => {
+          const nc = current.col + vec.col;
+          const nr = current.row + vec.row;
+          const nKey = `${nc},${nr}`;
+          if (isFree(nc, nr) && !visited.has(nKey)) {
+            visited.add(nKey);
+            cells.add(nKey);
+            queue.push({ col: nc, row: nr });
+          }
+        });
+      }
+      components.push(cells);
+    }
+  }
+
+  components.sort((a, b) => b.size - a.size);
+  const mainArea = components[0] ?? new Set();
+  const issues = [];
+  const blockedStations = [];
+
+  layout.stations.forEach((station) => {
+    if (["tap", "glass", "bottle"].includes(station.type)) {
+      const vec = SIDE_VECTORS[station.accessSide ?? "north"] ?? SIDE_VECTORS.north;
+      const ac = station.col + vec.col;
+      const ar = station.row + vec.row;
+      if (!isFree(ac, ar)) {
+        issues.push(`${station.name} is geblokkeerd aan de gele pijl-kant.`);
+        blockedStations.push(station);
+        return;
+      }
+      if (!mainArea.has(`${ac},${ar}`)) {
+        issues.push(`${station.name} zit opgesloten en is niet bereikbaar vanuit de kroeg.`);
+        blockedStations.push(station);
+      }
+      return;
+    }
+    const openNeighbors = Object.values(SIDE_VECTORS)
+      .map((vec) => `${station.col + vec.col},${station.row + vec.row}`)
+      .filter((key) => {
+        const [nc, nr] = key.split(",").map(Number);
+        return isFree(nc, nr);
+      });
+    if (!openNeighbors.length) {
+      issues.push(`${station.name} is helemaal ingebouwd.`);
+      blockedStations.push(station);
+    } else if (!openNeighbors.some((key) => mainArea.has(key))) {
+      issues.push(`${station.name} zit in een afgesloten deel van de bar.`);
+      blockedStations.push(station);
+    }
+  });
+
+  if (!mainArea.has("13,4")) {
+    const hasOpenFloor = mainArea.size >= 12;
+    if (!hasOpenFloor) issues.push("Er blijft te weinig open vloer over om te lopen.");
+  }
+
+  return {
+    valid: issues.length === 0,
+    issues,
+    blockedStations
+  };
+}
+
 function isValidLayout(layout, fallback) {
   const validCells = (cells) => Array.isArray(cells) && cells.every((cell) =>
     cell && Number.isInteger(cell.col) && Number.isInteger(cell.row)
@@ -122,8 +220,7 @@ function isValidLayout(layout, fallback) {
   const positionsAreValid = [...cellsByPosition.values()].every((items) =>
     items.length === 1 || (items.length === 2
       && items.some((item) => item.kind === "counter")
-      && items.some((item) => item.kind === "station" && ["tap", "glass", "bottle", "tray"].includes(item.type)))
+      && items.some((item) => item.kind === "station" && ["tap", "glass", "bottle", "tray", "snacks", "fryer", "plate"].includes(item.type)))
   );
   return stationsMatch && furnitureMatch && positionsAreValid;
 }
-

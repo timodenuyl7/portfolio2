@@ -10,13 +10,104 @@ export const PRODUCTS = {
 };
 
 export const LEVELS = [
-  { title: "Pils & praat", drinks: ["pils"], snacks: [], customers: 6, startingOrders: 3, maxActiveOrders: 4, orderDelay: [12, 22], orderSize: 1, goal: 20 },
-  { title: "Blond schuim", drinks: ["pils", "blond"], snacks: [], customers: 6, startingOrders: 2, maxActiveOrders: 2, orderDelay: [10, 18], orderSize: 1, goal: 20 },
-  { title: "Speciaal van de tap", drinks: ["pils", "blond", "weizen", "tripel"], snacks: [], customers: 6, startingOrders: 2, maxActiveOrders: 3, orderDelay: [9, 16], orderSize: 2, goal: 20 },
-  { title: "Een kleintje erbij", drinks: ["pils", "blond", "weizen", "tripel", "stroh"], snacks: [], customers: 9, startingOrders: 3, maxActiveOrders: 3, orderDelay: [8, 15], orderSize: 2, goal: 20 },
-  { title: "Volle taps", drinks: ["pils", "blond", "weizen", "tripel", "stroh"], snacks: [], customers: 9, startingOrders: 3, maxActiveOrders: 3, orderDelay: [7, 13], orderSize: 2, goal: 20 },
-  { title: "Ronde voor de hele tafel", drinks: ["pils", "blond", "weizen", "tripel", "stroh"], snacks: [], customers: 9, startingOrders: 3, maxActiveOrders: 4, orderDelay: [6, 12], orderSize: 2, goal: 20 },
-  { title: "Dispuutsdrukte", drinks: ["pils", "blond", "weizen", "tripel", "stroh"], snacks: [], customers: 12, startingOrders: 4, maxActiveOrders: 4, orderDelay: [5, 10], orderSize: 3, goal: 20 }
+  {
+    title: "Pils & praat",
+    subtitle: "Rustig inkomen met de eerste tap",
+    theme: "classic",
+    drinks: ["pils"],
+    snacks: [],
+    customers: 6,
+    startingOrders: 3,
+    maxActiveOrders: 4,
+    orderDelay: [12, 22],
+    orderMin: 1,
+    orderSize: 1,
+    goal: 20
+  },
+  {
+    title: "Blond schuim",
+    subtitle: "Twee taps en twee soorten glazen",
+    theme: "classic",
+    drinks: ["pils", "blond"],
+    snacks: [],
+    customers: 6,
+    startingOrders: 2,
+    maxActiveOrders: 2,
+    orderDelay: [10, 18],
+    orderMin: 1,
+    orderSize: 1,
+    goal: 20
+  },
+  {
+    title: "Speciaalbieravond",
+    subtitle: "Alleen speciaalbier op een drukke borrel",
+    theme: "speciaalbier",
+    drinks: ["pils", "blond", "weizen", "tripel"],
+    snacks: [],
+    customers: 6,
+    startingOrders: 2,
+    maxActiveOrders: 3,
+    orderDelay: [9, 16],
+    orderMin: 1,
+    orderSize: 2,
+    goal: 20
+  },
+  {
+    title: "Happy Hour",
+    subtitle: "Alleen hele ronden pils — pak dat bierblad!",
+    theme: "happy_hour",
+    drinks: ["pils"],
+    snacks: [],
+    customers: 9,
+    startingOrders: 3,
+    maxActiveOrders: 4,
+    orderDelay: [7, 13],
+    orderMin: 3,
+    orderSize: 4,
+    goal: 20
+  },
+  {
+    title: "Bittergarnituur & bier",
+    subtitle: "De frituur gaat aan naast het tappen",
+    theme: "snacks",
+    drinks: ["pils", "blond", "stroh"],
+    snacks: ["frikandel", "kroket"],
+    customers: 8,
+    startingOrders: 3,
+    maxActiveOrders: 3,
+    orderDelay: [8, 14],
+    orderMin: 1,
+    orderSize: 2,
+    goal: 20
+  },
+  {
+    title: "Vrijmibo met frituur",
+    subtitle: "Volle kroeg met bier, Stroh en snacks",
+    theme: "vrijmibo",
+    drinks: ["pils", "blond", "weizen", "stroh"],
+    snacks: ["frikandel", "kroket", "kaassouffle"],
+    customers: 10,
+    startingOrders: 3,
+    maxActiveOrders: 4,
+    orderDelay: [6, 12],
+    orderMin: 1,
+    orderSize: 3,
+    goal: 20
+  },
+  {
+    title: "Dispuutsdrukte",
+    subtitle: "Alles open: taps, shotjes en gloeiende frituur",
+    theme: "dispuut",
+    drinks: ["pils", "blond", "weizen", "tripel", "stroh"],
+    snacks: ["frikandel", "kroket", "kaassouffle"],
+    customers: 12,
+    startingOrders: 4,
+    maxActiveOrders: 4,
+    orderDelay: [5, 10],
+    orderMin: 2,
+    orderSize: 3,
+    goal: 20
+  }
 ];
 
 export const PUZZLE_GOAL = 20;

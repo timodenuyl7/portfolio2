@@ -1,5 +1,11 @@
+import { soundEffects } from "../audio/soundEffects.js";
 import { LEVELS, PRODUCTS } from "../data/products.js";
-import { createDefaultLayout, loadBarLayout, saveBarLayout } from "../data/barLayout.js";
+import {
+  createDefaultLayout,
+  loadBarLayout,
+  saveBarLayout,
+  validateLayoutAccessibility
+} from "../data/barLayout.js";
 import { drawBarTile } from "./barCounterGraphics.js";
 
 const GRID = { columns: 14, rows: 9, tileWidth: 64, tileHeight: 50, originX: 144, originY: 134 };
@@ -10,6 +16,8 @@ const ACCESS_SIDE_VECTORS = {
   south: { x: 0, y: 1 },
   west: { x: -1, y: 0 }
 };
+const UI_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const TEXT_RES = typeof window !== "undefined" ? Math.min(Math.max(window.devicePixelRatio || 2, 2), 3) : 2;
 
 export class LayoutScene extends Phaser.Scene {
   constructor() {
@@ -32,25 +40,37 @@ export class LayoutScene extends Phaser.Scene {
     this.input.dragDistanceThreshold = 5;
     this.input.dragTimeThreshold = 0;
     this.drawGrid();
-    this.add.text(28, 22, `BAR INDELEN  /  LEVEL ${this.levelIndex + 1}`, {
-      fontSize: "16px", fontStyle: "bold", color: "#f4c655", letterSpacing: 2
+    this.add.text(28, 18, `BAR INDELEN  /  LEVEL ${this.levelIndex + 1}: ${this.level.title.toUpperCase()}`, {
+      fontFamily: UI_FONT, fontSize: "16px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1.5, resolution: TEXT_RES
     });
-    this.add.text(28, 50, "Sleep de barvakken, werkplekken en tafels vrij naar elke tegel. Tap, glas, fles en blad kunnen op het barblad.", {
-      fontSize: "12px", color: "#f7eedc"
+    this.add.text(28, 45, "Sleep barvakken, werkplekken en tafels vrij naar elke tegel. Alle stations mogen ook op de bar staan.", {
+      fontFamily: UI_FONT, fontSize: "12px", color: "#f7eedc", resolution: TEXT_RES
     });
-    this.add.text(28, 70, "Selecteer tap/glas/fles en draai de pakzijde met R of DRAAI PIJL. De pijl toont waar je erbij kunt.", {
-      fontSize: "10px", color: "#b7c1ad"
+    this.add.text(28, 65, "Selecteer tap/glas/fles en draai de gele pakpijl met R of DRAAI PIJL.", {
+      fontFamily: UI_FONT, fontSize: "11px", color: "#b7c1ad", resolution: TEXT_RES
     });
-    this.status = this.add.text(28, 680, "", { fontSize: "12px", color: "#f4c655" });
+
+    this.validationOverlay = this.add.graphics().setDepth(500);
+    this.status = this.add.text(28, 646, "", {
+      fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#f4c655", resolution: TEXT_RES
+    });
+    this.warningText = this.add.text(28, 672, "", {
+      fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#ff8b79", resolution: TEXT_RES
+    });
+
     this.drawPieces();
-    this.addButton(755, 675, 130, "RESET", () => {
+    this.addButton(540, 622, 130, "DRAAI PIJL", () => this.rotateSelectedAccess(), 0x405444);
+    this.addButton(708, 622, 182, "STANDAARD HERSTELLEN", () => {
+      soundEffects.playPop();
       this.layout = createDefaultLayout(this.level);
       this.drawPieces();
       this.status.setText("Standaardindeling hersteld.");
     }, 0x405444);
-    this.addButton(610, 675, 130, "DRAAI PIJL", () => this.rotateSelectedAccess(), 0x405444);
-    this.addButton(900, 675, 150, "TERUG", () => this.scene.start("menu"), 0x405444);
-    this.addButton(1000, 624, 190, "OPSLAAN & SPELEN", () => this.saveAndPlay(), 0xe84f3b);
+    this.addButton(876, 622, 130, "TERUG", () => {
+      soundEffects.playPop();
+      this.scene.start("menu");
+    }, 0x405444);
+    this.addButton(1000, 676, 190, "OPSLAAN & SPELEN", () => this.saveAndPlay(), 0xe84f3b);
     this.input.keyboard.on("keydown-R", () => this.rotateSelectedAccess());
   }
 
@@ -105,6 +125,23 @@ export class LayoutScene extends Phaser.Scene {
     this.layout.counters.forEach((item, index) => this.addPiece("counter", item, index));
     this.layout.stations.forEach((item, index) => this.addPiece("station", item, index));
     this.layout.furniture.forEach((item, index) => this.addPiece("furniture", item, index));
+    this.refreshValidation();
+  }
+
+  refreshValidation() {
+    const check = validateLayoutAccessibility(this.layout);
+    this.validation = check;
+    this.validationOverlay.clear();
+    if (check.valid) {
+      this.warningText.setText("Alle werkplekken en paden zijn goed bereikbaar.").setColor("#a8d58a");
+      return;
+    }
+    check.blockedStations.forEach((station) => {
+      const { x, y } = this.project(station.col, station.row);
+      this.validationOverlay.lineStyle(3, 0xff5a4a, 0.95);
+      this.validationOverlay.strokeRoundedRect(x - 30, y - 24, 60, 48, 6);
+    });
+    this.warningText.setText(`LET OP: ${check.issues[0]}`).setColor("#ff8b79");
   }
 
   addPiece(kind, item, index) {
@@ -141,9 +178,9 @@ export class LayoutScene extends Phaser.Scene {
     } else {
       if (!onCounter) {
         g.fillStyle(0x60432f);
-        g.fillRoundedRect(-17, -10, 34, 16, 3);
+        g.fillRoundedRect(-20, -10, 40, 18, 3);
         g.fillStyle(0x956b42);
-        g.fillRoundedRect(-18, -14, 36, 6, 2);
+        g.fillRoundedRect(-22, -14, 44, 6, 2);
       }
       if (item.type === "glass") {
         this.drawGlassIcon(g, item.productId);
@@ -163,15 +200,37 @@ export class LayoutScene extends Phaser.Scene {
         g.fillRoundedRect(-15, -28, 30, 18, 6);
         g.lineStyle(2, 0xd90000, 1);
         g.strokeRoundedRect(-15, -28, 30, 18, 6);
+      } else if (item.type === "snacks") {
+        g.fillStyle(0xd7b36a);
+        g.fillEllipse(0, -18, 24, 10);
+        g.fillStyle(0xba6138);
+        g.fillRoundedRect(-8, -24, 16, 7, 3);
+      } else if (item.type === "fryer") {
+        g.fillStyle(0x303a36);
+        g.fillRoundedRect(-16, -30, 32, 18, 4);
+        g.lineStyle(2, 0xd7a849, 1);
+        g.strokeRoundedRect(-12, -26, 24, 10, 3);
+      } else if (item.type === "plate") {
+        g.fillStyle(0xe6ded0);
+        g.fillEllipse(0, -18, 24, 8);
+        g.lineStyle(1, 0x8e8779, 1);
+        g.strokeEllipse(0, -18, 19, 6);
       } else {
         g.fillStyle(0x405a4b);
-        g.fillRoundedRect(-10, -33, 20, 16, 3);
+        g.fillRoundedRect(-11, -30, 22, 18, 3);
+        g.lineStyle(2, 0xacc09d, 1);
+        g.lineBetween(-8, -26, 8, -26);
       }
       if (item.type === "tap" || item.type === "glass") {
         this.drawAccessArrow(g, item.accessSide ?? "north");
       }
+      const badge = this.add.text(0, 17, item.name, {
+        fontFamily: UI_FONT, fontSize: "7px", fontStyle: "bold", color: "#fff2d6",
+        backgroundColor: "#203229", padding: { x: 2, y: 1 }, resolution: TEXT_RES
+      }).setOrigin(0.5);
+      container.add(badge);
     }
-    container.add(g);
+    container.addAt(g, 0);
     container.setSize(kind === "counter" ? 64 : 60, kind === "counter" ? 50 : 44);
     const piece = { kind, item, index, container };
     const hitArea = kind === "counter"
@@ -188,7 +247,7 @@ export class LayoutScene extends Phaser.Scene {
       this.selectedItem = item;
       this.status.setText(`${item.name} geselecteerd. Draai de pakzijde met R of DRAAI PIJL.`);
     });
-    container.on("drag", (pointer, dragX, dragY) => {
+    container.on("drag", (_pointer, dragX, dragY) => {
       container.setPosition(dragX, dragY).setDepth(2000);
     });
     container.on("dragend", () => this.dropPiece(piece));
@@ -217,6 +276,7 @@ export class LayoutScene extends Phaser.Scene {
       this.status.setText("Selecteer eerst een tap, glas of fles.");
       return;
     }
+    soundEffects.playPop();
     const currentSide = this.selectedItem.accessSide ?? "north";
     const nextIndex = (ACCESS_SIDES.indexOf(currentSide) + 1) % ACCESS_SIDES.length;
     this.selectedItem.accessSide = ACCESS_SIDES[nextIndex];
@@ -238,6 +298,7 @@ export class LayoutScene extends Phaser.Scene {
     this.dragging = null;
     const position = this.gridPosition(piece.container.x, piece.container.y);
     if (!this.canPlace(piece, position)) {
+      soundEffects.playError();
       const current = this.project(piece.item.col, piece.item.row);
       const onCounter = piece.kind === "station" && this.layout.counters.some((counter) =>
         counter.col === piece.item.col && counter.row === piece.item.row
@@ -246,14 +307,15 @@ export class LayoutScene extends Phaser.Scene {
       const conflict = this.pieces.find((other) => other.item !== piece.item
         && other.item.col === position.col && other.item.row === position.row);
       this.status.setText(conflict
-        ? `${piece.kind} (${piece.item.col + 1},${piece.item.row + 1}) geblokkeerd door ${conflict.kind} (${position.col + 1},${position.row + 1}).`
+        ? `${piece.kind} geblokkeerd door ${conflict.kind} (${position.col + 1},${position.row + 1}).`
         : `Tegel ${position.col + 1},${position.row + 1} is niet beschikbaar.`);
       return;
     }
+    soundEffects.playPop();
     piece.item.col = position.col;
     piece.item.row = position.row;
     this.drawPieces();
-    this.status.setText("Indeling aangepast. Sla op om deze te bewaren.");
+    this.status.setText("Indeling aangepast. Sla op om te spelen.");
   }
 
   canPlace(piece, position) {
@@ -264,20 +326,27 @@ export class LayoutScene extends Phaser.Scene {
       const stationType = piece.kind === "station" ? piece.item.type : other.item.type;
       const isStationCounterPair = (piece.kind === "station" && other.kind === "counter")
         || (piece.kind === "counter" && other.kind === "station");
-      return !(isStationCounterPair && ["tap", "glass", "bottle", "tray"].includes(stationType));
+      return !(isStationCounterPair && ["tap", "glass", "bottle", "tray", "snacks", "fryer", "plate"].includes(stationType));
     });
   }
 
   addButton(x, y, width, label, callback, color) {
-    const button = this.add.rectangle(x, y, width, 42, color).setStrokeStyle(1, 0xffdf9a)
+    const button = this.add.rectangle(x, y, width, 40, color).setStrokeStyle(1, 0xffdf9a)
       .setInteractive({ useHandCursor: true }).setDepth(100);
-    this.add.text(x, y, label, { fontSize: "11px", fontStyle: "bold", color: "#fff8e9" })
+    this.add.text(x, y, label, { fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#fff8e9", resolution: TEXT_RES })
       .setOrigin(0.5).setDepth(101);
     button.on("pointerdown", callback);
   }
 
   saveAndPlay() {
+    this.refreshValidation();
+    if (!this.validation?.valid) {
+      soundEffects.playError();
+      this.status.setText("Los eerst de rode waarschuwing op voordat je start!");
+      return;
+    }
     try {
+      soundEffects.playPop();
       saveBarLayout(this.levelIndex, this.layout);
       this.scene.start("pub", {
         level: this.levelIndex,

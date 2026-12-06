@@ -1,4 +1,9 @@
+import { soundEffects } from "../audio/soundEffects.js";
 import { LEVELS } from "../data/products.js";
+import { getPuzzleBank, isSoundMuted, setSoundMuted } from "../data/upgrades.js";
+
+const UI_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const TEXT_RES = typeof window !== "undefined" ? Math.min(Math.max(window.devicePixelRatio || 2, 2), 3) : 2;
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -18,6 +23,7 @@ export class MenuScene extends Phaser.Scene {
     document.body.dataset.deviceMode = this.deviceMode;
     delete document.body.dataset.phoneControls;
     this.scale.refresh();
+
     const g = this.add.graphics();
     g.fillGradientStyle(0x263c32, 0x263c32, 0x17241e, 0x17241e, 1);
     g.fillRect(0, 0, width, height);
@@ -26,115 +32,187 @@ export class MenuScene extends Phaser.Scene {
       g.fillRect(i * 96, 0, 3, height);
     }
     g.fillStyle(0xe84f3b);
-    g.fillCircle(90, 92, 7);
-    g.fillCircle(width - 90, 92, 7);
-    this.add.text(width / 2, 98, "GROUPIEBAR", {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "18px", fontStyle: "bold", color: "#f4c655", letterSpacing: 5
+    g.fillCircle(90, 82, 7);
+    g.fillCircle(width - 90, 82, 7);
+
+    this.add.text(width / 2, 78, "GROUPIEBAR", {
+      fontFamily: UI_FONT, fontSize: "17px", fontStyle: "bold", color: "#f4c655", letterSpacing: 5, resolution: TEXT_RES
     }).setOrigin(0.5);
-    this.add.text(width / 2, 174, "De GroupieBar", {
-      fontFamily: "Georgia, serif", fontSize: "62px", color: "#f7eedc"
+    this.add.text(width / 2, 146, "De GroupieBar", {
+      fontFamily: "Georgia, serif", fontSize: "60px", color: "#f7eedc", resolution: TEXT_RES
     }).setOrigin(0.5);
-    this.add.text(width / 2, 229, "Jij tapt. Jij serveert. Jij redt de avond.", {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "17px", color: "#c1cbbd"
+    this.add.text(width / 2, 198, "Jij tapt. Jij bakt. Jij redt de avond.", {
+      fontFamily: UI_FONT, fontSize: "16px", color: "#c1cbbd", resolution: TEXT_RES
     }).setOrigin(0.5);
+
+    this.soundButton = this.add.rectangle(width - 102, 42, 150, 34, 0x293e33)
+      .setStrokeStyle(1, 0x9ca981).setInteractive({ useHandCursor: true });
+    this.soundLabel = this.add.text(width - 102, 42, "", {
+      fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#f7eedc", resolution: TEXT_RES
+    }).setOrigin(0.5);
+    this.soundButton.on("pointerdown", () => {
+      setSoundMuted(!isSoundMuted());
+      this.updateSoundButton();
+      if (!isSoundMuted()) soundEffects.playPop();
+    });
+    this.updateSoundButton();
+
+    this.add.text(94, 42, `PUZZELSTUKJES: ${getPuzzleBank()}`, {
+      fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#f4c655",
+      backgroundColor: "#142019", padding: { x: 10, y: 6 }, resolution: TEXT_RES
+    }).setOrigin(0.5);
+
     const unlocked = this.getUnlockedLevel();
-    this.add.text(width / 2, 300, "KIES JE DIENST", {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "12px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 3
+    this.add.text(width / 2, 248, "KIES JE DIENST", {
+      fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 3, resolution: TEXT_RES
     }).setOrigin(0.5);
     const buttonWidth = 56;
     const gap = 14;
     const firstX = width / 2 - (LEVELS.length * buttonWidth + (LEVELS.length - 1) * gap) / 2;
     LEVELS.forEach((level, index) => {
       const x = firstX + index * (buttonWidth + gap);
-      const y = 352;
+      const y = 294;
       const available = index <= unlocked;
-      const bg = this.add.rectangle(x + buttonWidth / 2, y, buttonWidth, 48, available ? 0x405444 : 0x28362e)
+      const bg = this.add.rectangle(x + buttonWidth / 2, y, buttonWidth, 46, available ? 0x405444 : 0x28362e)
         .setStrokeStyle(1, available ? 0x87956a : 0x3a4940)
         .setInteractive({ useHandCursor: available });
       const number = this.add.text(x + buttonWidth / 2, y, String(index + 1), {
-        fontFamily: "Trebuchet MS, sans-serif", fontSize: "20px", fontStyle: "bold", color: available ? "#f7eedc" : "#647066"
+        fontFamily: UI_FONT, fontSize: "20px", fontStyle: "bold", color: available ? "#f7eedc" : "#647066", resolution: TEXT_RES
       }).setOrigin(0.5);
       if (index === this.level) bg.setStrokeStyle(2, 0xf4c655);
       if (available) {
-        bg.on("pointerdown", () => { this.level = index; this.scene.restart(); });
-        number.setInteractive({ useHandCursor: true }).on("pointerdown", () => { this.level = index; this.scene.restart(); });
+        const selectLevel = () => {
+          soundEffects.playPop();
+          this.level = index;
+          this.scene.restart();
+        };
+        bg.on("pointerdown", selectLevel);
+        number.setInteractive({ useHandCursor: true }).on("pointerdown", selectLevel);
       }
     });
-    this.add.text(width / 2, 397, LEVELS[this.level].title, {
-      fontFamily: "Georgia, serif", fontSize: "18px", fontStyle: "italic", color: "#f4c655"
+
+    const chosen = LEVELS[this.level];
+    this.add.text(width / 2, 342, chosen.title, {
+      fontFamily: "Georgia, serif", fontSize: "20px", fontStyle: "italic", color: "#f4c655", resolution: TEXT_RES
     }).setOrigin(0.5);
-    this.add.text(width / 2, 414, "KIES JE APPARAAT", {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 2
+    this.add.text(width / 2, 367, chosen.subtitle ?? "", {
+      fontFamily: UI_FONT, fontSize: "12px", color: "#cbd4c4", resolution: TEXT_RES
+    }).setOrigin(0.5);
+
+    this.add.text(width / 2, 400, "KIES JE APPARAAT", {
+      fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 2, resolution: TEXT_RES
     }).setOrigin(0.5);
     this.deviceModeButtons = {};
     [
       { mode: "laptop", label: "LAPTOP", x: width / 2 - 82 },
       { mode: "phone", label: "TELEFOON", x: width / 2 + 82 }
     ].forEach(({ mode, label, x }) => {
-      const button = this.add.rectangle(x, 443, 148, 34, 0x405444)
+      const button = this.add.rectangle(x, 428, 148, 34, 0x405444)
         .setInteractive({ useHandCursor: true });
-      this.add.text(x, 443, label, {
-        fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold",
-        color: "#f7eedc", letterSpacing: 1
+      this.add.text(x, 428, label, {
+        fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold",
+        color: "#f7eedc", letterSpacing: 1, resolution: TEXT_RES
       }).setOrigin(0.5);
-      button.on("pointerdown", () => this.setDeviceMode(mode));
+      button.on("pointerdown", () => {
+        soundEffects.playPop();
+        this.setDeviceMode(mode);
+      });
       this.deviceModeButtons[mode] = button;
     });
     this.updateDeviceModeButtons();
-    this.playerCountTitle = this.add.text(width / 2, 477, "LAPTOP: AANTAL SPELERS", {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 2
+
+    this.playerCountTitle = this.add.text(width / 2, 463, "LAPTOP: AANTAL SPELERS", {
+      fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 2, resolution: TEXT_RES
     }).setOrigin(0.5);
     this.playerCountButtons = {};
     [
       { count: 1, label: "1 SPELER", x: width / 2 - 82 },
       { count: 2, label: "2 SPELERS", x: width / 2 + 82 }
     ].forEach(({ count, label, x }) => {
-      const button = this.add.rectangle(x, 506, 148, 34, 0x405444)
+      const button = this.add.rectangle(x, 491, 148, 34, 0x405444)
         .setInteractive({ useHandCursor: true });
-      const buttonLabel = this.add.text(x, 506, label, {
-        fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold",
-        color: "#f7eedc", letterSpacing: 1
+      const buttonLabel = this.add.text(x, 491, label, {
+        fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold",
+        color: "#f7eedc", letterSpacing: 1, resolution: TEXT_RES
       }).setOrigin(0.5);
-      button.on("pointerdown", () => this.setPlayerCount(count));
+      button.on("pointerdown", () => {
+        soundEffects.playPop();
+        this.setPlayerCount(count);
+      });
       this.playerCountButtons[count] = { button, label: buttonLabel };
     });
     this.updatePlayerCountButtons();
-    this.tutorialButton = this.add.rectangle(width / 2, 543, 250, 32, 0x405444)
+
+    this.tutorialButton = this.add.rectangle(width / 2, 534, 250, 32, 0x405444)
       .setInteractive({ useHandCursor: true });
-    this.tutorialLabel = this.add.text(width / 2, 543, "", {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "10px", fontStyle: "bold",
-      color: "#f7eedc", letterSpacing: 1
+    this.tutorialLabel = this.add.text(width / 2, 534, "", {
+      fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold",
+      color: "#f7eedc", letterSpacing: 1, resolution: TEXT_RES
     }).setOrigin(0.5);
     this.tutorialButton.on("pointerdown", () => {
+      soundEffects.playPop();
       this.tutorialEnabled = !this.tutorialEnabled;
       this.updateTutorialButton();
     });
     this.updateTutorialButton();
-    const playX = width / 2 - 120;
-    const helpX = width / 2 + 120;
-    const play = this.add.rectangle(playX, 585, 214, 50, 0xe84f3b).setInteractive({ useHandCursor: true });
-    this.add.text(playX, 585, "BAR INDELEN", {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "15px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 2
+
+    const playX = width / 2 - 205;
+    const shopX = width / 2 + 10;
+    const helpX = width / 2 + 215;
+
+    const play = this.add.rectangle(playX, 588, 210, 50, 0xe84f3b).setInteractive({ useHandCursor: true });
+    this.add.text(playX, 588, "BAR INDELEN", {
+      fontFamily: UI_FONT, fontSize: "14px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 1.5, resolution: TEXT_RES
     }).setOrigin(0.5);
-    play.on("pointerdown", () => this.scene.start("layout", {
-      level: this.level,
-      deviceMode: this.deviceMode,
-      playerCount: this.playerCount,
-      tutorialEnabled: this.tutorialEnabled
-    }));
-    const help = this.add.rectangle(helpX, 585, 160, 50, 0x405444)
+    play.on("pointerdown", () => {
+      soundEffects.playPop();
+      this.scene.start("layout", {
+        level: this.level,
+        deviceMode: this.deviceMode,
+        playerCount: this.playerCount,
+        tutorialEnabled: this.tutorialEnabled
+      });
+    });
+
+    const shop = this.add.rectangle(shopX, 588, 190, 50, 0x355041)
+      .setStrokeStyle(1.5, 0xf4c655).setInteractive({ useHandCursor: true });
+    this.add.text(shopX, 588, "PUZZELWINKEL", {
+      fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1, resolution: TEXT_RES
+    }).setOrigin(0.5);
+    shop.on("pointerdown", () => {
+      soundEffects.playPop();
+      this.scene.start("shop", {
+        level: this.level,
+        deviceMode: this.deviceMode,
+        playerCount: this.playerCount,
+        tutorialEnabled: this.tutorialEnabled,
+        returnTo: "menu"
+      });
+    });
+
+    const help = this.add.rectangle(helpX, 588, 170, 50, 0x405444)
       .setStrokeStyle(1, 0x9ca981).setInteractive({ useHandCursor: true });
-    this.add.text(helpX, 585, "UITLEG", {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "14px", fontStyle: "bold", color: "#f7eedc", letterSpacing: 2
+    this.add.text(helpX, 588, "UITLEG", {
+      fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#f7eedc", letterSpacing: 1.5, resolution: TEXT_RES
     }).setOrigin(0.5);
-    help.on("pointerdown", () => this.showHelp());
-    this.controlHint = this.add.text(width / 2, 627, "", {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "11px", color: "#9ba99b", letterSpacing: 1
+    help.on("pointerdown", () => {
+      soundEffects.playPop();
+      this.showHelp();
+    });
+
+    this.controlHint = this.add.text(width / 2, 636, "", {
+      fontFamily: UI_FONT, fontSize: "11px", color: "#9ba99b", letterSpacing: 0.5, resolution: TEXT_RES
     }).setOrigin(0.5);
     this.updateControlHint();
-    this.add.text(width / 2, height - 17, "Een studentenkroeg op een drukke avond", {
-      fontFamily: "Georgia, serif", fontSize: "14px", fontStyle: "italic", color: "#7f9182"
+    this.add.text(width / 2, height - 18, "Een studentenkroeg op een drukke avond", {
+      fontFamily: "Georgia, serif", fontSize: "14px", fontStyle: "italic", color: "#7f9182", resolution: TEXT_RES
     }).setOrigin(0.5);
+  }
+
+  updateSoundButton() {
+    const muted = isSoundMuted();
+    this.soundLabel?.setText(muted ? "GELUID: UIT" : "GELUID: AAN");
+    this.soundButton?.setStrokeStyle(1, muted ? 0x6b786d : 0xf4c655);
   }
 
   setDeviceMode(mode) {
@@ -190,21 +268,24 @@ export class MenuScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const panel = this.add.container(0, 0).setDepth(10);
     panel.add(this.add.rectangle(width / 2, height / 2, width, height, 0x101a15, 0.96));
-    panel.add(this.add.rectangle(width / 2, height / 2, 640, 430, 0x293d32).setStrokeStyle(2, 0xf4c655));
-    panel.add(this.add.text(width / 2, height / 2 - 135, "ZO WERKT DE BAR", {
-      fontFamily: "Georgia, serif", fontSize: "32px", color: "#f7eedc"
+    panel.add(this.add.rectangle(width / 2, height / 2, 680, 460, 0x293d32).setStrokeStyle(2, 0xf4c655));
+    panel.add(this.add.text(width / 2, height / 2 - 165, "ZO WERKT DE BAR", {
+      fontFamily: "Georgia, serif", fontSize: "32px", color: "#f7eedc", resolution: TEXT_RES
     }).setOrigin(0.5));
-    panel.add(this.add.text(width / 2, height / 2 - 60,
-      "DOEL: maak bestellingen compleet en vul de puzzel tot 20 stukken.\n\n1. Neem bij een wachtend Lid de bestelling op.\n2. Volg de bon: pak het juiste glas en tap het drankje.\n3. Serveer het bij hetzelfde Lid.\n\nSnelle service levert tot €3 fooi op. Na 35 seconden wordt een klant ongeduldig; de dienst loopt door.\n\nLAPTOP 1 SPELER: WASD of pijltjes + spatie.\nLAPTOP 2 SPELERS: speler 1 WASD + spatie · speler 2 pijltjes + Enter.\nTELEFOON: houd het scherm horizontaal · joystick links · BEDIEN rechts.",
-      { fontFamily: "Trebuchet MS, sans-serif", fontSize: "13px", color: "#e4e6d9", align: "center", lineSpacing: 4 }
+    panel.add(this.add.text(width / 2, height / 2 - 95,
+      "DOEL: maak bestellingen compleet en vul de puzzel tot 20 stukken.\n\n1. Neem bij een wachtend Lid de bestelling op.\n2. Pak het juiste glas en tap het drankje (of frituur de snack en leg hem op een bordje).\n3. Serveer het bij elk Lid dat dat product op de bon heeft.\n\nSnelle service levert bonus-puzzelstukjes op voor de Puzzelwinkel!\nDaar koop je upgrades met je verdiende puzzelstukjes.\n\nLAPTOP 1 SPELER: WASD of pijltjes + spatie.\nLAPTOP 2 SPELERS: speler 1 WASD + spatie · speler 2 pijltjes + Enter.\nTELEFOON: houd het scherm horizontaal · joystick links · BEDIEN rechts.",
+      { fontFamily: UI_FONT, fontSize: "13px", color: "#e4e6d9", align: "center", lineSpacing: 5, wordWrap: { width: 610 }, resolution: TEXT_RES }
     ).setOrigin(0.5, 0));
-    const close = this.add.rectangle(width / 2, height / 2 + 170, 190, 48, 0xe84f3b)
+    const close = this.add.rectangle(width / 2, height / 2 + 184, 190, 48, 0xe84f3b)
       .setInteractive({ useHandCursor: true });
     panel.add(close);
-    panel.add(this.add.text(width / 2, height / 2 + 170, "BEGREPEN", {
-      fontSize: "14px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 2
+    panel.add(this.add.text(width / 2, height / 2 + 184, "BEGREPEN", {
+      fontFamily: UI_FONT, fontSize: "14px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 2, resolution: TEXT_RES
     }).setOrigin(0.5));
-    close.on("pointerdown", () => panel.destroy(true));
+    close.on("pointerdown", () => {
+      soundEffects.playPop();
+      panel.destroy(true);
+    });
   }
 
   getUnlockedLevel() {
