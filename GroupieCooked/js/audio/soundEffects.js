@@ -149,6 +149,13 @@ class SoundEffects {
       this.tone(freq, 0.2, { type: "triangle", volume: 0.09, delay: index * 0.09 });
     });
   }
+
+  playPhoneRing() {
+    [0, 0.14].forEach((offset) => {
+      this.tone(1320, 0.06, { type: "triangle", volume: 0.075, delay: offset });
+      this.tone(1660, 0.06, { type: "triangle", volume: 0.075, delay: offset + 0.04 });
+    });
+  }
 }
 
 export const soundEffects = new SoundEffects();

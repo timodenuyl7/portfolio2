@@ -26,15 +26,16 @@ export function createDefaultLayout(level) {
 
   if (level.snacks?.length) {
     stations.push(
-      { id: "snacks", name: "SNACKBAK", type: "snacks", col: startCol + 1, row: 0 },
-      { id: "fryer", name: "FRITUUR", type: "fryer", col: startCol + 2, row: 0 },
-      { id: "plate", name: "BROODJE/BORD", type: "plate", col: startCol + 3, row: 0 }
+      { id: "snacks", name: "SNACKBAK", type: "snacks", col: startCol + 2, row: 0 },
+      { id: "fryer", name: "FRITUUR", type: "fryer", col: startCol + 3, row: 0 },
+      { id: "plate", name: "BROODJE/BORD", type: "plate", col: startCol + 4, row: 0 }
     );
   }
 
   stations.push(
-    { id: "beer-tray", name: "BIERBLAD", type: "tray", col: endCol - 1, row: 0 },
-    { id: "bin", name: "AFVALBAK", type: "bin", col: 0, row: 0 }
+    { id: "beer-tray", name: "BIERBLAD", type: "tray", col: endCol, row: 1 },
+    { id: "bin", name: "AFVALBAK", type: "bin", col: 0, row: 0 },
+    { id: "phone-table", name: "TELEFOON", type: "phone", col: 12, row: 7 }
   );
 
   return {
@@ -50,7 +51,11 @@ export function createDefaultLayout(level) {
       { id: "table-1", col: 1, row: 6 },
       { id: "table-2", col: 8, row: 6 },
       { id: "table-3", col: 10, row: 5 }
-    ]
+    ],
+    groupieSpot: {
+      col: startCol + Math.floor(tileCount / 2),
+      row: 4
+    }
   };
 }
 
@@ -60,13 +65,59 @@ export function loadBarLayout(levelIndex, level) {
     const saved = localStorage.getItem(`groupieCookedLayout-${levelIndex}`);
     if (!saved) return fallback;
     const layout = JSON.parse(saved);
-    const migrated = migrateDefaultStationPositions(layout, fallback, level);
+    const migrated = upgradeSavedLayout(migrateDefaultStationPositions(layout, fallback, level), fallback);
     if (isValidLayout(migrated, fallback)) return migrated;
     console.warn("Saved GroupieCooked bar layout is invalid; using the default layout.");
   } catch (error) {
     console.warn("Could not load the saved GroupieCooked bar layout; using the default layout.", error);
   }
   return fallback;
+}
+
+function findNearestOpenCell(layout, preferred, avoidExtra = []) {
+  const occupied = new Set([
+    ...(layout.counters ?? []).map(({ col, row }) => `${col},${row}`),
+    ...(layout.stations ?? []).map(({ col, row }) => `${col},${row}`),
+    ...(layout.furniture ?? []).map(({ col, row }) => `${col},${row}`),
+    ...avoidExtra.filter(Boolean).map(({ col, row }) => `${col},${row}`)
+  ]);
+  const candidates = [];
+  for (let row = 0; row < GRID.rows; row += 1) {
+    for (let col = 0; col < GRID.columns; col += 1) {
+      if (occupied.has(`${col},${row}`)) continue;
+      const dist = Math.abs(col - preferred.col) + Math.abs(row - preferred.row);
+      candidates.push({ col, row, dist });
+    }
+  }
+  candidates.sort((a, b) => a.dist - b.dist);
+  return candidates[0] ? { col: candidates[0].col, row: candidates[0].row } : { ...preferred };
+}
+
+function upgradeSavedLayout(layout, fallback) {
+  if (!layout || !Array.isArray(layout.counters) || !Array.isArray(layout.stations) || !Array.isArray(layout.furniture)) {
+    return layout;
+  }
+  const next = {
+    ...layout,
+    stations: layout.stations.map((station) => ({ ...station }))
+  };
+  const fallbackPhone = fallback.stations.find((station) => station.type === "phone");
+  if (fallbackPhone && !next.stations.some((station) => station.id === fallbackPhone.id)) {
+    const spot = findNearestOpenCell(next, fallbackPhone);
+    next.stations.push({ ...fallbackPhone, col: spot.col, row: spot.row });
+  }
+  const hasValidGroupieSpot = next.groupieSpot
+    && Number.isInteger(next.groupieSpot.col)
+    && Number.isInteger(next.groupieSpot.row)
+    && next.groupieSpot.col >= 0 && next.groupieSpot.col < GRID.columns
+    && next.groupieSpot.row >= 0 && next.groupieSpot.row < GRID.rows
+    && !next.counters.some((c) => c.col === next.groupieSpot.col && c.row === next.groupieSpot.row)
+    && !next.stations.some((s) => s.col === next.groupieSpot.col && s.row === next.groupieSpot.row)
+    && !next.furniture.some((f) => f.col === next.groupieSpot.col && f.row === next.groupieSpot.row);
+  if (!hasValidGroupieSpot) {
+    next.groupieSpot = findNearestOpenCell(next, fallback.groupieSpot);
+  }
+  return next;
 }
 
 function migrateDefaultStationPositions(layout, fallback, level) {
@@ -173,6 +224,17 @@ export function validateLayoutAccessibility(layout) {
     }
   });
 
+  if (layout.groupieSpot) {
+    const gsKey = `${layout.groupieSpot.col},${layout.groupieSpot.row}`;
+    if (solid.has(gsKey) || !inBounds(layout.groupieSpot.col, layout.groupieSpot.row)) {
+      issues.push("De Groupie-wachtplek staat op een bezet vak.");
+      blockedStations.push({ ...layout.groupieSpot, name: "GROUPIE PLEK" });
+    } else if (!mainArea.has(gsKey)) {
+      issues.push("De Groupie-wachtplek is niet bereikbaar vanuit de zaal.");
+      blockedStations.push({ ...layout.groupieSpot, name: "GROUPIE PLEK" });
+    }
+  }
+
   if (!mainArea.has("13,4")) {
     const hasOpenFloor = mainArea.size >= 12;
     if (!hasOpenFloor) issues.push("Er blijft te weinig open vloer over om te lopen.");
@@ -220,7 +282,7 @@ function isValidLayout(layout, fallback) {
   const positionsAreValid = [...cellsByPosition.values()].every((items) =>
     items.length === 1 || (items.length === 2
       && items.some((item) => item.kind === "counter")
-      && items.some((item) => item.kind === "station" && ["tap", "glass", "bottle", "tray", "snacks", "fryer", "plate"].includes(item.type)))
+      && items.some((item) => item.kind === "station" && ["tap", "glass", "bottle", "tray", "snacks", "fryer", "plate", "phone"].includes(item.type)))
   );
   return stationsMatch && furnitureMatch && positionsAreValid;
 }

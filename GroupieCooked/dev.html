@@ -278,6 +278,93 @@
     .level-actions .btn-wide {
       grid-column: 1 / -1;
     }
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .analytics-sub {
+      background: var(--panel-strong);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .analytics-sub h3 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--cream);
+      letter-spacing: 0.04em;
+    }
+    .field-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .input {
+      flex: 1;
+      min-width: 170px;
+      background: #1b2b23;
+      color: var(--cream);
+      border: 1px solid rgba(244, 198, 85, 0.35);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 12px;
+    }
+    .input:focus {
+      outline: 2px solid var(--gold);
+      outline-offset: 1px;
+    }
+    .code-snippet {
+      margin: 0;
+      padding: 9px 10px;
+      background: #101914;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #d6e0cc;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .metric-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .metric-cell {
+      background: #1a2a22;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .metric-cell .stat-value {
+      font-variant-numeric: tabular-nums;
+      font-size: 16px;
+    }
+    .info-banner {
+      padding: 10px 12px;
+      border-radius: 7px;
+      background: rgba(244, 198, 85, 0.08);
+      border: 1px solid rgba(244, 198, 85, 0.28);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #e4e8dc;
+    }
+    .analytics-status {
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 16px;
+    }
+    .analytics-status.is-error { color: #ff9c8e; }
+    .analytics-status.is-ok { color: #a8d58a; }
   </style>
 </head>
 <body>
@@ -289,7 +376,7 @@
         <p class="subtitle">Losse testpagina (niet gelinkt vanaf het normale spel). Start direct elk level als Groupie of Sjaars.</p>
       </div>
       <div class="actions-wrap">
-        <a class="btn btn-gold" href="./index.html">Normaal startscherm openen</a>
+        <a id="btn-normal-menu" class="btn btn-gold" href="./index.html?devReturn=0">Normaal startscherm openen</a>
       </div>
     </header>
 
@@ -352,6 +439,59 @@
       </div>
     </section>
 
+    <section class="card">
+      <h2>Site-statistieken &amp; Analytics</h2>
+      <div class="info-banner">
+        <strong>Technische toelichting:</strong> <code>timodenuyl.nl</code> draait als statische site op GitHub Pages. Zonder eigen backend of OAuth-koppeling kan pure browser-code geen Google Analytics 4-rapporten uitlezen. Voor echte bezoekerscijfers kun je hieronder je Google Analytics 4-property koppelen (snelkoppeling + tracking-snippet) en/of live cijfers ophalen via een open GoatCounter-endpoint.
+      </div>
+      <div class="analytics-grid">
+        <div class="analytics-sub">
+          <h3>Google Analytics 4 (GA4)</h3>
+          <div class="field-row">
+            <input id="ga4-id-input" class="input" type="text" placeholder="Measurement ID (bijv. G-XXXXXXXXXX)" autocomplete="off">
+          </div>
+          <div class="field-row">
+            <input id="ga4-url-input" class="input" type="url" placeholder="GA4 Dashboard URL (optioneel)" autocomplete="off">
+          </div>
+          <div class="actions-wrap">
+            <button id="btn-save-ga4" type="button" class="btn btn-gold">Opslaan</button>
+            <a id="btn-open-ga4" class="btn" href="https://analytics.google.com/analytics/web/" target="_blank" rel="noopener noreferrer">Open GA4 Dashboard</a>
+            <button id="btn-copy-ga4" type="button" class="btn">Kopieer GA4-snippet</button>
+          </div>
+          <pre id="ga4-snippet" class="code-snippet"></pre>
+          <div id="ga4-status" class="analytics-status"></div>
+        </div>
+
+        <div class="analytics-sub">
+          <h3>Live telling via GoatCounter (optioneel)</h3>
+          <div class="field-row">
+            <input id="gc-site-input" class="input" type="text" placeholder="GoatCounter sitenaam (bijv. timodenuyl)" autocomplete="off">
+            <button id="btn-fetch-gc" type="button" class="btn btn-mint">Haal live cijfers op</button>
+          </div>
+          <div class="metric-strip">
+            <div class="metric-cell">
+              <div class="stat-label">Totaal site</div>
+              <div id="gc-total" class="stat-value is-gold">—</div>
+            </div>
+            <div class="metric-cell">
+              <div class="stat-label">Portfolio /</div>
+              <div id="gc-home" class="stat-value">—</div>
+            </div>
+            <div class="metric-cell">
+              <div class="stat-label">GroupieCooked</div>
+              <div id="gc-game" class="stat-value is-mint">—</div>
+            </div>
+          </div>
+          <div class="actions-wrap">
+            <button id="btn-copy-gc" type="button" class="btn">Kopieer GoatCounter-snippet</button>
+            <a id="btn-open-gc" class="btn" href="https://www.goatcounter.com/" target="_blank" rel="noopener noreferrer">Open GoatCounter</a>
+          </div>
+          <pre id="gc-snippet" class="code-snippet"></pre>
+          <div id="gc-status" class="analytics-status">Vul je GoatCounter-sitenaam in (met publieke counter-JSON ingeschakeld) om echte cijfers te laden.</div>
+        </div>
+      </div>
+    </section>
+
     <section>
       <div id="levels-grid" class="levels-grid"></div>
     </section>
@@ -369,10 +509,12 @@
       isSjaarsUnlocked,
       resetAllProgress,
       resetUpgradesOnly,
+      setDevReturnActive,
       setPlayerRole,
       unlockAllForDev
     } from "./js/data/upgrades.js";
 
+    const ANALYTICS_KEY = "timodenuylDevAnalytics";
     const state = {
       device: "laptop",
       players: 1,
@@ -385,6 +527,7 @@
     }
 
     function launchGame(levelIndex, role, overrideScene = null) {
+      setDevReturnActive(true);
       const targetScene = overrideScene || state.scene;
       const resolvedPlayers = state.device === "phone" ? 1 : state.players;
       const params = new URLSearchParams({
@@ -392,7 +535,8 @@
         devRole: role,
         devScene: targetScene,
         devDevice: state.device,
-        devPlayers: String(resolvedPlayers)
+        devPlayers: String(resolvedPlayers),
+        devReturn: "1"
       });
       window.location.href = `./index.html?${params.toString()}`;
     }
@@ -418,7 +562,7 @@
         .join(" · ");
 
       document.getElementById("btn-toggle-role").disabled = !sjaarsUnlocked;
-      document.getElementById("btn-open-shop").href = `./index.html?devScene=shop&devRole=${role}&devDevice=${state.device}`;
+      document.getElementById("btn-open-shop").href = `./index.html?devScene=shop&devRole=${role}&devDevice=${state.device}&devReturn=1`;
     }
 
     function renderLevels() {
@@ -546,9 +690,161 @@
       notify("Volledige voortgang, puzzelstukjes, upgrades en Sjaars-ontgrendeling gewist.");
     });
 
+    document.getElementById("btn-normal-menu").addEventListener("click", () => {
+      setDevReturnActive(false);
+    });
+    document.getElementById("btn-open-shop").addEventListener("click", () => {
+      setDevReturnActive(true);
+    });
+
+    function loadAnalyticsConfig() {
+      try {
+        return JSON.parse(localStorage.getItem(ANALYTICS_KEY) || "{}") || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveAnalyticsConfig(cfg) {
+      try {
+        localStorage.setItem(ANALYTICS_KEY, JSON.stringify(cfg));
+      } catch { /* ignore */ }
+    }
+
+    function renderAnalyticsControls() {
+      const cfg = loadAnalyticsConfig();
+      const ga4IdInput = document.getElementById("ga4-id-input");
+      const ga4UrlInput = document.getElementById("ga4-url-input");
+      const gcSiteInput = document.getElementById("gc-site-input");
+      const ga4Id = (cfg.ga4Id || "").trim() || "GTM-PMRQ3FHT";
+      const ga4Url = (cfg.ga4Url || "").trim() || "https://analytics.google.com/analytics/web/";
+      const gcSite = (cfg.gcSite || "").trim();
+
+      if (document.activeElement !== ga4IdInput) ga4IdInput.value = cfg.ga4Id || "GTM-PMRQ3FHT";
+      if (document.activeElement !== ga4UrlInput) ga4UrlInput.value = cfg.ga4Url || "";
+      if (document.activeElement !== gcSiteInput) gcSiteInput.value = gcSite;
+
+      document.getElementById("btn-open-ga4").href = ga4Url;
+      const isGtm = /^GTM-/i.test(ga4Id);
+      document.getElementById("ga4-snippet").textContent = isGtm
+        ? `<script async src="https://www.googletagmanager.com/gtm.js?id=${ga4Id}"></` + `script>\n` +
+          `<script>\n  window.dataLayer = window.dataLayer || [];\n  function gtag(){dataLayer.push(arguments);}\n  gtag('js', new Date());\n</` + `script>`
+        : `<script async src="https://www.googletagmanager.com/gtag/js?id=${ga4Id}"></` + `script>\n` +
+          `<script>\n  window.dataLayer = window.dataLayer || [];\n  function gtag(){dataLayer.push(arguments);}\n  gtag('js', new Date());\n  gtag('config', '${ga4Id}');\n</` + `script>`;
+
+      const safeSite = gcSite || "JOUW-SITENAAM";
+      document.getElementById("btn-open-gc").href = gcSite
+        ? `https://${encodeURIComponent(gcSite)}.goatcounter.com/`
+        : "https://www.goatcounter.com/";
+      document.getElementById("gc-snippet").textContent =
+        `<script data-goatcounter="https://${safeSite}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></` + `script>`;
+    }
+
+    async function fetchGoatCounterStats() {
+      const siteRaw = document.getElementById("gc-site-input").value.trim().replace(/^https?:\/\//, "").replace(/\.goatcounter\.com.*$/, "");
+      const statusEl = document.getElementById("gc-status");
+      const totalEl = document.getElementById("gc-total");
+      const homeEl = document.getElementById("gc-home");
+      const gameEl = document.getElementById("gc-game");
+      if (!siteRaw) {
+        statusEl.className = "analytics-status is-error";
+        statusEl.textContent = "Vul eerst een GoatCounter-sitenaam in (bijv. timodenuyl).";
+        return;
+      }
+      const cfg = loadAnalyticsConfig();
+      cfg.gcSite = siteRaw;
+      saveAnalyticsConfig(cfg);
+      renderAnalyticsControls();
+
+      statusEl.className = "analytics-status";
+      statusEl.textContent = "Live cijfers ophalen bij GoatCounter...";
+      const fetchBtn = document.getElementById("btn-fetch-gc");
+      fetchBtn.disabled = true;
+
+      const endpoints = [
+        { el: totalEl, url: `https://${encodeURIComponent(siteRaw)}.goatcounter.com/counter/TOTAL.json` },
+        { el: homeEl, url: `https://${encodeURIComponent(siteRaw)}.goatcounter.com/counter/%2F.json` },
+        { el: gameEl, url: `https://${encodeURIComponent(siteRaw)}.goatcounter.com/counter/%2FGroupieCooked%2F.json` }
+      ];
+
+      try {
+        const results = await Promise.allSettled(
+          endpoints.map(async (entry) => {
+            const res = await fetch(entry.url, { mode: "cors" });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            return { el: entry.el, count: data.count_unique ?? data.count ?? "0" };
+          })
+        );
+        let successCount = 0;
+        results.forEach((result, idx) => {
+          if (result.status === "fulfilled") {
+            result.value.el.textContent = String(result.value.count);
+            successCount += 1;
+          } else {
+            endpoints[idx].el.textContent = "—";
+          }
+        });
+        if (successCount > 0) {
+          statusEl.className = "analytics-status is-ok";
+          statusEl.textContent = `Bijgewerkt vanaf ${siteRaw}.goatcounter.com.`;
+        } else {
+          statusEl.className = "analytics-status is-error";
+          statusEl.textContent = "Geen openbaar counter-JSON gevonden voor deze sitenaam (zet 'Allow adding visitor counts' aan in GoatCounter-instellingen).";
+        }
+      } catch {
+        statusEl.className = "analytics-status is-error";
+        statusEl.textContent = "Kon geen verbinding maken met GoatCounter.";
+      } finally {
+        fetchBtn.disabled = false;
+      }
+    }
+
+    document.getElementById("btn-save-ga4").addEventListener("click", () => {
+      const ga4Id = document.getElementById("ga4-id-input").value.trim();
+      const ga4Url = document.getElementById("ga4-url-input").value.trim();
+      const cfg = loadAnalyticsConfig();
+      cfg.ga4Id = ga4Id;
+      cfg.ga4Url = ga4Url;
+      saveAnalyticsConfig(cfg);
+      renderAnalyticsControls();
+      const statusEl = document.getElementById("ga4-status");
+      statusEl.className = "analytics-status is-ok";
+      statusEl.textContent = "GA4-instellingen lokaal opgeslagen.";
+    });
+
+    document.getElementById("btn-copy-ga4").addEventListener("click", async () => {
+      const text = document.getElementById("ga4-snippet").textContent;
+      const statusEl = document.getElementById("ga4-status");
+      try {
+        await navigator.clipboard.writeText(text);
+        statusEl.className = "analytics-status is-ok";
+        statusEl.textContent = "GA4-snippet gekopieerd naar klembord.";
+      } catch {
+        statusEl.className = "analytics-status is-error";
+        statusEl.textContent = "Kopiëren mislukt; selecteer de code handmatig.";
+      }
+    });
+
+    document.getElementById("btn-copy-gc").addEventListener("click", async () => {
+      const text = document.getElementById("gc-snippet").textContent;
+      const statusEl = document.getElementById("gc-status");
+      try {
+        await navigator.clipboard.writeText(text);
+        statusEl.className = "analytics-status is-ok";
+        statusEl.textContent = "GoatCounter-snippet gekopieerd naar klembord.";
+      } catch {
+        statusEl.className = "analytics-status is-error";
+        statusEl.textContent = "Kopiëren mislukt; selecteer de code handmatig.";
+      }
+    });
+
+    document.getElementById("btn-fetch-gc").addEventListener("click", fetchGoatCounterStats);
+
     syncOptionButtons();
     renderStatus();
     renderLevels();
+    renderAnalyticsControls();
   </script>
 </body>
 </html>

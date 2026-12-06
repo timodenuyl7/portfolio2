@@ -5,6 +5,22 @@ const UNLOCKED_KEY = "groupieCookedUnlocked";
 const SJAARS_UNLOCKED_KEY = "groupieCookedSjaarsUnlocked";
 const PLAYER_ROLE_KEY = "groupieCookedPlayerRole";
 const TUTORIAL_KEY = "groupieCookedTutorialComplete";
+const DEV_RETURN_KEY = "groupieCookedDevReturn";
+
+export function isDevReturnActive() {
+  try {
+    return sessionStorage.getItem(DEV_RETURN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setDevReturnActive(active) {
+  try {
+    if (active) sessionStorage.setItem(DEV_RETURN_KEY, "1");
+    else sessionStorage.removeItem(DEV_RETURN_KEY);
+  } catch { /* ignore */ }
+}
 
 export const UPGRADE_CATALOG = [
   {

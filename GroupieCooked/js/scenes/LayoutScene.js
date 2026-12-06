@@ -1,6 +1,6 @@
 import { soundEffects } from "../audio/soundEffects.js";
 import { LEVELS, PRODUCTS } from "../data/products.js";
-import { getPlayerRole, syncDocumentTitle } from "../data/upgrades.js";
+import { getPlayerRole, isDevReturnActive, syncDocumentTitle } from "../data/upgrades.js";
 import {
   createDefaultLayout,
   loadBarLayout,
@@ -31,6 +31,7 @@ export class LayoutScene extends Phaser.Scene {
     this.playerCount = data.playerCount === 2 && this.deviceMode === "laptop" ? 2 : 1;
     this.tutorialEnabled = data.tutorialEnabled === true;
     this.role = data.role ?? getPlayerRole();
+    this.isSjaars = this.role === "sjaars";
     this.level = LEVELS[this.levelIndex];
     this.layout = loadBarLayout(this.levelIndex, this.level);
   }
@@ -50,10 +51,12 @@ export class LayoutScene extends Phaser.Scene {
     this.add.text(28, 18, `BAR INDELEN  /  LEVEL ${this.levelIndex + 1}: ${this.level.title.toUpperCase()}`, {
       fontFamily: UI_FONT, fontSize: "16px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1.5, resolution: TEXT_RES
     });
-    this.add.text(28, 45, "Sleep barvakken, werkplekken en tafels vrij naar elke tegel. Alle stations mogen ook op de bar staan.", {
+    this.add.text(28, 45, "Sleep barvakken, werkplekken, telefoon en tafels vrij naar elke tegel. Alle stations mogen ook op de bar staan.", {
       fontFamily: UI_FONT, fontSize: "12px", color: "#f7eedc", resolution: TEXT_RES
     });
-    this.add.text(28, 65, "Selecteer tap/glas/fles en draai de gele pakpijl met R of DRAAI PIJL.", {
+    this.add.text(28, 65, this.isSjaars
+      ? "Selecteer tap/glas/fles voor R / DRAAI PIJL · Sleep ook GROUPIE PLEK naar waar je Groupie moet wachten."
+      : "Selecteer tap/glas/fles en draai de gele pakpijl met R of DRAAI PIJL.", {
       fontFamily: UI_FONT, fontSize: "11px", color: "#b7c1ad", resolution: TEXT_RES
     });
 
@@ -66,16 +69,21 @@ export class LayoutScene extends Phaser.Scene {
     });
 
     this.drawPieces();
-    this.addButton(540, 622, 130, "DRAAI PIJL", () => this.rotateSelectedAccess(), 0x405444);
-    this.addButton(708, 622, 182, "STANDAARD HERSTELLEN", () => {
+    const devReturn = isDevReturnActive();
+    this.addButton(516, 622, 126, "DRAAI PIJL", () => this.rotateSelectedAccess(), 0x405444);
+    this.addButton(682, 622, 182, "STANDAARD HERSTELLEN", () => {
       soundEffects.playPop();
       this.layout = createDefaultLayout(this.level);
       this.drawPieces();
       this.status.setText("Standaardindeling hersteld.");
     }, 0x405444);
-    this.addButton(876, 622, 130, "TERUG", () => {
+    this.addButton(866, 622, devReturn ? 162 : 130, devReturn ? "TERUG NAAR DEV" : "TERUG", () => {
       soundEffects.playPop();
-      this.scene.start("menu", { role: this.role });
+      if (devReturn) {
+        window.location.href = "./dev.html";
+      } else {
+        this.scene.start("menu", { role: this.role });
+      }
     }, 0x405444);
     this.addButton(1000, 676, 190, "OPSLAAN & SPELEN", () => this.saveAndPlay(), 0xe84f3b);
     this.input.keyboard.on("keydown-R", () => this.rotateSelectedAccess());
@@ -132,6 +140,9 @@ export class LayoutScene extends Phaser.Scene {
     this.layout.counters.forEach((item, index) => this.addPiece("counter", item, index));
     this.layout.stations.forEach((item, index) => this.addPiece("station", item, index));
     this.layout.furniture.forEach((item, index) => this.addPiece("furniture", item, index));
+    if (this.isSjaars && this.layout.groupieSpot) {
+      this.addPiece("groupieSpot", this.layout.groupieSpot, 0);
+    }
     this.refreshValidation();
   }
 
@@ -156,9 +167,23 @@ export class LayoutScene extends Phaser.Scene {
     const onCounter = kind === "station" && this.layout.counters.some((counter) =>
       counter.col === item.col && counter.row === item.row
     );
-    const container = this.add.container(x, y).setDepth(20 + y + (onCounter ? 10 : 0));
+    const container = this.add.container(x, y).setDepth(kind === "groupieSpot" ? 12 : 20 + y + (onCounter ? 10 : 0));
     const g = this.add.graphics();
-    if (kind === "counter") {
+    if (kind === "groupieSpot") {
+      g.fillStyle(0x4b1817, 0.9);
+      g.fillRoundedRect(-27, -20, 54, 40, 6);
+      g.lineStyle(2, 0xf4c655, 0.95);
+      g.strokeRoundedRect(-27, -20, 54, 40, 6);
+      g.fillStyle(0xd92b24, 1);
+      g.fillCircle(0, -6, 8);
+      g.fillStyle(0xf4c655, 1);
+      g.fillCircle(0, -6, 3);
+      const badge = this.add.text(0, 13, "GROUPIE PLEK", {
+        fontFamily: UI_FONT, fontSize: "6.5px", fontStyle: "bold", color: "#fff2d6",
+        backgroundColor: "#631917", padding: { x: 2, y: 1 }, resolution: TEXT_RES
+      }).setOrigin(0.5);
+      container.add(badge);
+    } else if (kind === "counter") {
       const hasNeighbor = (col, row) => this.layout.counters.some((counter) =>
         counter.col === item.col + col && counter.row === item.row + row
       );
@@ -184,10 +209,23 @@ export class LayoutScene extends Phaser.Scene {
       g.strokeEllipse(0, -13, 52, 18);
     } else {
       if (!onCounter) {
-        g.fillStyle(0x60432f);
-        g.fillRoundedRect(-20, -10, 40, 18, 3);
-        g.fillStyle(0x956b42);
-        g.fillRoundedRect(-22, -14, 44, 6, 2);
+        if (item.type === "phone") {
+          g.fillStyle(0x493122);
+          g.fillEllipse(0, 14, 24, 8);
+          g.fillStyle(0x805a39);
+          g.fillRoundedRect(-3.5, -5, 7, 18, 2);
+          g.fillStyle(0x65452e);
+          g.fillEllipse(0, -7, 42, 15);
+          g.fillStyle(0x9a6841);
+          g.fillEllipse(0, -12, 42, 15);
+          g.lineStyle(1.8, 0xc18a4d, 0.9);
+          g.strokeEllipse(0, -12, 42, 15);
+        } else {
+          g.fillStyle(0x60432f);
+          g.fillRoundedRect(-20, -10, 40, 18, 3);
+          g.fillStyle(0x956b42);
+          g.fillRoundedRect(-22, -14, 44, 6, 2);
+        }
       }
       if (item.type === "glass") {
         this.drawGlassIcon(g, item.productId);
@@ -222,6 +260,15 @@ export class LayoutScene extends Phaser.Scene {
         g.fillEllipse(0, -18, 24, 8);
         g.lineStyle(1, 0x8e8779, 1);
         g.strokeEllipse(0, -18, 19, 6);
+      } else if (item.type === "phone") {
+        g.fillStyle(0x1b1f1e);
+        g.fillRoundedRect(-10, -27, 20, 12, 3);
+        g.fillStyle(0x2d3331);
+        g.fillRoundedRect(-12, -31, 24, 6, 3);
+        g.fillStyle(0xf4c655);
+        g.fillCircle(0, -21, 3.8);
+        g.fillStyle(0xe84f3b);
+        g.fillCircle(6, -24, 1.5);
       } else {
         g.fillStyle(0x405a4b);
         g.fillRoundedRect(-11, -30, 22, 18, 3);
@@ -245,9 +292,16 @@ export class LayoutScene extends Phaser.Scene {
       : new Phaser.Geom.Rectangle(-30, -22, 60, 44);
     container.setInteractive(hitArea, Phaser.Geom.Rectangle.Contains);
     this.input.setDraggable(container);
+    const pieceLabel = kind === "counter"
+      ? "barvak"
+      : kind === "furniture"
+        ? "tafel"
+        : kind === "groupieSpot"
+          ? "Groupie wachtplek"
+          : item.name;
     container.on("dragstart", () => {
       this.dragging = piece;
-      this.status.setText(`Geselecteerd: ${kind === "counter" ? "barvak" : kind === "furniture" ? "tafel" : item.name} (${item.col + 1},${item.row + 1}).`);
+      this.status.setText(`Geselecteerd: ${pieceLabel} (${item.col + 1},${item.row + 1}).`);
     });
     container.on("pointerdown", () => {
       if (kind !== "station" || !["tap", "glass", "bottle"].includes(item.type)) return;
@@ -258,7 +312,7 @@ export class LayoutScene extends Phaser.Scene {
       container.setPosition(dragX, dragY).setDepth(2000);
     });
     container.on("dragend", () => this.dropPiece(piece));
-    container.on("pointerover", () => this.status.setText(kind === "counter" ? "Barvak" : kind === "furniture" ? "Tafel" : item.name));
+    container.on("pointerover", () => this.status.setText(kind === "counter" ? "Barvak" : kind === "furniture" ? "Tafel" : kind === "groupieSpot" ? "Groupie wachtplek" : item.name));
     this.pieces.push(piece);
   }
 
@@ -310,11 +364,11 @@ export class LayoutScene extends Phaser.Scene {
       const onCounter = piece.kind === "station" && this.layout.counters.some((counter) =>
         counter.col === piece.item.col && counter.row === piece.item.row
       );
-      piece.container.setPosition(current.x, current.y).setDepth(20 + current.y + (onCounter ? 10 : 0));
+      piece.container.setPosition(current.x, current.y).setDepth(piece.kind === "groupieSpot" ? 12 : 20 + current.y + (onCounter ? 10 : 0));
       const conflict = this.pieces.find((other) => other.item !== piece.item
         && other.item.col === position.col && other.item.row === position.row);
       this.status.setText(conflict
-        ? `${piece.kind} geblokkeerd door ${conflict.kind} (${position.col + 1},${position.row + 1}).`
+        ? `${piece.kind === "groupieSpot" ? "Groupie plek" : piece.kind} geblokkeerd door ${conflict.kind === "groupieSpot" ? "Groupie plek" : conflict.kind} (${position.col + 1},${position.row + 1}).`
         : `Tegel ${position.col + 1},${position.row + 1} is niet beschikbaar.`);
       return;
     }
@@ -330,10 +384,11 @@ export class LayoutScene extends Phaser.Scene {
     if (col < 0 || col >= GRID.columns || row < 0 || row >= GRID.rows) return false;
     return !this.pieces.some((other) => {
       if (other.item === piece.item || other.item.col !== col || other.item.row !== row) return false;
+      if (piece.kind === "groupieSpot" || other.kind === "groupieSpot") return true;
       const stationType = piece.kind === "station" ? piece.item.type : other.item.type;
       const isStationCounterPair = (piece.kind === "station" && other.kind === "counter")
         || (piece.kind === "counter" && other.kind === "station");
-      return !(isStationCounterPair && ["tap", "glass", "bottle", "tray", "snacks", "fryer", "plate"].includes(stationType));
+      return !(isStationCounterPair && ["tap", "glass", "bottle", "tray", "snacks", "fryer", "plate", "phone"].includes(stationType));
     });
   }
 

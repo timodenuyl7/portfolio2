@@ -4,8 +4,10 @@ import {
   getPlayerRole,
   getPuzzleBank,
   getUnlockedLevelIndex,
+  isDevReturnActive,
   isSjaarsUnlocked,
   isSoundMuted,
+  setDevReturnActive,
   setPlayerRole,
   setSoundMuted,
   syncDocumentTitle
@@ -29,6 +31,9 @@ export class MenuScene extends Phaser.Scene {
     if (data.role) this.role = data.role;
     if (!this.devHandled && typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
+      if (params.has("devReturn")) {
+        setDevReturnActive(params.get("devReturn") === "1");
+      }
       if (params.has("devLevel") || params.has("devScene") || params.has("devRole")) {
         this.devHandled = true;
         const devRole = params.get("devRole") === "sjaars" ? "sjaars" : params.get("devRole") === "groupie" ? "groupie" : getPlayerRole();
@@ -132,6 +137,19 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#f4c655",
       backgroundColor: "#142019", padding: { x: 10, y: 6 }, resolution: TEXT_RES
     }).setOrigin(0.5);
+
+    if (isDevReturnActive()) {
+      const devBackBtn = this.add.rectangle(104, 82, 160, 28, 0x2f473a)
+        .setStrokeStyle(1, 0xf4c655)
+        .setInteractive({ useHandCursor: true });
+      this.add.text(104, 82, "TERUG NAAR DEV", {
+        fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#f4c655", letterSpacing: 0.8, resolution: TEXT_RES
+      }).setOrigin(0.5);
+      devBackBtn.on("pointerdown", () => {
+        soundEffects.playPop();
+        window.location.href = "./dev.html";
+      });
+    }
 
     const unlocked = this.getUnlockedLevel();
     this.add.text(width / 2, 236, "KIES JE DIENST", {
@@ -412,9 +430,9 @@ export class MenuScene extends Phaser.Scene {
     const sjaarsHelp = this.role === "sjaars"
       ? "\n\nSJAARS-STAND: jij tapt en zet drankjes op de bar; jouw automatische Groupie neemt bonnen op en serveert de hele zaal!"
       : "";
-    panel.add(this.add.text(width / 2, height / 2 - 102,
-      `DOEL: maak bestellingen compleet en vul de puzzel tot 20 stukken.\n\n1. Neem bij een wachtend Lid de bestelling op.\n2. Pak het juiste glas en tap het drankje (of frituur de snack en leg hem op een bordje).\n3. Serveer het bij elk Lid dat dat product op de bon heeft.\n\nSnelle service levert bonus-puzzelstukjes op voor de Puzzelwinkel!${sjaarsHelp}\n\nLAPTOP 1 SPELER: WASD of pijltjes + spatie.\nLAPTOP 2 SPELERS: speler 1 WASD + spatie · speler 2 pijltjes + Enter.\nTELEFOON: houd het scherm horizontaal · joystick links · BEDIEN rechts.`,
-      { fontFamily: UI_FONT, fontSize: "12.5px", color: "#e4e6d9", align: "center", lineSpacing: 4, wordWrap: { width: 610 }, resolution: TEXT_RES }
+    panel.add(this.add.text(width / 2, height / 2 - 110,
+      `DOEL: maak bestellingen compleet en vul de puzzel tot 20 stukken.\n\n1. Neem bij een wachtend Lid de bestelling op.\n2. Pak het juiste glas en tap het drankje (of frituur de snack en leg hem op een bordje).\n3. Serveer het bij elk Lid dat dat product op de bon heeft.\n\nTe rustig? Gebruik de TELEFOON op het tafeltje om extra Leden (tot 60) binnen te roepen!${sjaarsHelp}\n\nLAPTOP 1 SPELER: WASD of pijltjes + spatie · 2P: P1 WASD + spatie, P2 pijltjes + Enter.\nTELEFOON: houd het scherm horizontaal · joystick links · BEDIEN rechts.`,
+      { fontFamily: UI_FONT, fontSize: "12px", color: "#e4e6d9", align: "center", lineSpacing: 4, wordWrap: { width: 615 }, resolution: TEXT_RES }
     ).setOrigin(0.5, 0));
     const close = this.add.rectangle(width / 2, height / 2 + 184, 190, 48, 0xe84f3b)
       .setInteractive({ useHandCursor: true });

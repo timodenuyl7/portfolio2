@@ -1,6 +1,6 @@
 import { soundEffects } from "../audio/soundEffects.js";
 import { PUZZLE_GOAL } from "../data/products.js";
-import { UPGRADE_CATALOG, buyUpgrade, getPlayerRole, getPuzzleBank, getUpgradeLevels, syncDocumentTitle } from "../data/upgrades.js";
+import { UPGRADE_CATALOG, buyUpgrade, getPlayerRole, getPuzzleBank, getUpgradeLevels, isDevReturnActive, syncDocumentTitle } from "../data/upgrades.js";
 
 const UI_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 const TEXT_RES = typeof window !== "undefined" ? Math.min(Math.max(window.devicePixelRatio || 2, 2), 3) : 2;
@@ -53,9 +53,11 @@ export class ShopScene extends Phaser.Scene {
     this.renderShop();
 
     const backX = this.returnTo === "nextLevel" ? width / 2 - 140 : width / 2;
-    this.addButton(backX, 646, 210, "TERUG NAAR MENU", 0x405444, () => {
+    const devReturn = isDevReturnActive();
+    this.addButton(backX, 646, devReturn ? 220 : 210, devReturn ? "TERUG NAAR DEV" : "TERUG NAAR MENU", 0x405444, () => {
       soundEffects.playPop();
-      this.scene.start("menu", { role: this.role });
+      if (devReturn) window.location.href = "./dev.html";
+      else this.scene.start("menu", { role: this.role });
     });
 
     if (this.returnTo === "nextLevel") {
