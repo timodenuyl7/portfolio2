@@ -1,6 +1,10 @@
 const BANK_KEY = "groupieCookedPuzzleBank";
 const UPGRADES_KEY = "groupieCookedUpgrades";
 const MUTE_KEY = "groupieCookedMuted";
+const UNLOCKED_KEY = "groupieCookedUnlocked";
+const SJAARS_UNLOCKED_KEY = "groupieCookedSjaarsUnlocked";
+const PLAYER_ROLE_KEY = "groupieCookedPlayerRole";
+const TUTORIAL_KEY = "groupieCookedTutorialComplete";
 
 export const UPGRADE_CATALOG = [
   {
@@ -23,8 +27,8 @@ export const UPGRADE_CATALOG = [
   },
   {
     id: "traySize",
-    name: "Groter bierblad",
-    description: "Meer glazen tegelijk op het blad",
+    name: "Betere stapelkunsten",
+    description: "Stapel meer biertjes bovenop de 12 gaten",
     maxLevel: 2,
     costs: [12, 22],
     values: [12, 16, 20],
@@ -120,3 +124,87 @@ export function setSoundMuted(muted) {
     localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
   } catch { /* ignore */ }
 }
+
+export function getUnlockedLevelIndex(maxLevel = 6) {
+  try {
+    return Math.max(0, Math.min(maxLevel, Number(localStorage.getItem(UNLOCKED_KEY) || 0)));
+  } catch {
+    return 0;
+  }
+}
+
+export function isSjaarsUnlocked() {
+  try {
+    return localStorage.getItem(SJAARS_UNLOCKED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function unlockSjaarsMode(maxLevel = 6) {
+  const wasUnlocked = isSjaarsUnlocked();
+  try {
+    localStorage.setItem(SJAARS_UNLOCKED_KEY, "1");
+    localStorage.setItem(UNLOCKED_KEY, String(maxLevel));
+  } catch { /* ignore */ }
+  return !wasUnlocked;
+}
+
+export function getPlayerRole() {
+  if (!isSjaarsUnlocked()) return "groupie";
+  try {
+    return localStorage.getItem(PLAYER_ROLE_KEY) === "sjaars" ? "sjaars" : "groupie";
+  } catch {
+    return "groupie";
+  }
+}
+
+export function setPlayerRole(role) {
+  const normalized = role === "sjaars" && isSjaarsUnlocked() ? "sjaars" : "groupie";
+  try {
+    localStorage.setItem(PLAYER_ROLE_KEY, normalized);
+  } catch { /* ignore */ }
+  return normalized;
+}
+
+export function unlockAllForDev(maxLevel = 6) {
+  try {
+    localStorage.setItem(UNLOCKED_KEY, String(maxLevel));
+    localStorage.setItem(SJAARS_UNLOCKED_KEY, "1");
+  } catch { /* ignore */ }
+}
+
+export function resetUpgradesOnly() {
+  try {
+    localStorage.removeItem(UPGRADES_KEY);
+  } catch { /* ignore */ }
+}
+
+export function resetAllProgress() {
+  try {
+    [
+      BANK_KEY,
+      UPGRADES_KEY,
+      UNLOCKED_KEY,
+      SJAARS_UNLOCKED_KEY,
+      PLAYER_ROLE_KEY,
+      TUTORIAL_KEY
+    ].forEach((key) => localStorage.removeItem(key));
+  } catch { /* ignore */ }
+}
+
+export function syncDocumentTitle(role = getPlayerRole()) {
+  if (typeof document === "undefined") return;
+  const isSjaars = role === "sjaars";
+  document.title = isSjaars ? "SjaarsCooked - De SjaarsBar" : "GroupieCooked - De GroupieBar";
+  const brandEl = document.querySelector(".game-topline .brand");
+  const noteEl = document.querySelector(".game-topline .topline-note");
+  if (brandEl) {
+    brandEl.innerHTML = isSjaars ? "SJAARS<span>COOKED</span>" : "GROUPIE<span>COOKED</span>";
+    brandEl.setAttribute("aria-label", isSjaars ? "SjaarsCooked" : "GroupieCooked");
+  }
+  if (noteEl) {
+    noteEl.textContent = isSjaars ? "DE SJAARSBAR" : "DE GROUPIEBAR";
+  }
+}
+

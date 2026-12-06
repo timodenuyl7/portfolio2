@@ -1,6 +1,6 @@
 import { soundEffects } from "../audio/soundEffects.js";
 import { PUZZLE_GOAL } from "../data/products.js";
-import { UPGRADE_CATALOG, buyUpgrade, getPuzzleBank, getUpgradeLevels } from "../data/upgrades.js";
+import { UPGRADE_CATALOG, buyUpgrade, getPlayerRole, getPuzzleBank, getUpgradeLevels, syncDocumentTitle } from "../data/upgrades.js";
 
 const UI_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 const TEXT_RES = typeof window !== "undefined" ? Math.min(Math.max(window.devicePixelRatio || 2, 2), 3) : 2;
@@ -15,12 +15,18 @@ export class ShopScene extends Phaser.Scene {
     this.deviceMode = data.deviceMode ?? "laptop";
     this.playerCount = data.playerCount ?? 1;
     this.tutorialEnabled = data.tutorialEnabled === true;
+    this.role = data.role ?? getPlayerRole();
     this.returnTo = data.returnTo ?? "menu";
   }
 
   create() {
-    const { width, height } = this.scale;
+    delete document.body.dataset.phonePub;
     delete document.body.dataset.phoneControls;
+    syncDocumentTitle(this.role);
+    if (this.scale.width !== 1120 || this.scale.height !== 720) {
+      this.scale.setGameSize(1120, 720);
+    }
+    const { width, height } = this.scale;
     this.scale.refresh();
 
     const g = this.add.graphics();
@@ -49,7 +55,7 @@ export class ShopScene extends Phaser.Scene {
     const backX = this.returnTo === "nextLevel" ? width / 2 - 140 : width / 2;
     this.addButton(backX, 646, 210, "TERUG NAAR MENU", 0x405444, () => {
       soundEffects.playPop();
-      this.scene.start("menu");
+      this.scene.start("menu", { role: this.role });
     });
 
     if (this.returnTo === "nextLevel") {
@@ -59,7 +65,8 @@ export class ShopScene extends Phaser.Scene {
           level: this.level,
           deviceMode: this.deviceMode,
           playerCount: this.playerCount,
-          tutorialEnabled: this.tutorialEnabled
+          tutorialEnabled: this.tutorialEnabled,
+          role: this.role
         });
       });
     }

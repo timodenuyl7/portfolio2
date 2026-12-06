@@ -1,5 +1,6 @@
 import { soundEffects } from "../audio/soundEffects.js";
 import { LEVELS, PRODUCTS } from "../data/products.js";
+import { getPlayerRole, syncDocumentTitle } from "../data/upgrades.js";
 import {
   createDefaultLayout,
   loadBarLayout,
@@ -29,12 +30,18 @@ export class LayoutScene extends Phaser.Scene {
     this.deviceMode = data.deviceMode ?? "laptop";
     this.playerCount = data.playerCount === 2 && this.deviceMode === "laptop" ? 2 : 1;
     this.tutorialEnabled = data.tutorialEnabled === true;
+    this.role = data.role ?? getPlayerRole();
     this.level = LEVELS[this.levelIndex];
     this.layout = loadBarLayout(this.levelIndex, this.level);
   }
 
   create() {
+    delete document.body.dataset.phonePub;
     delete document.body.dataset.phoneControls;
+    syncDocumentTitle(this.role);
+    if (this.scale.width !== 1120 || this.scale.height !== 720) {
+      this.scale.setGameSize(1120, 720);
+    }
     this.scale.refresh();
     this.add.rectangle(560, 360, 1120, 720, 0x18251f);
     this.input.dragDistanceThreshold = 5;
@@ -68,7 +75,7 @@ export class LayoutScene extends Phaser.Scene {
     }, 0x405444);
     this.addButton(876, 622, 130, "TERUG", () => {
       soundEffects.playPop();
-      this.scene.start("menu");
+      this.scene.start("menu", { role: this.role });
     }, 0x405444);
     this.addButton(1000, 676, 190, "OPSLAAN & SPELEN", () => this.saveAndPlay(), 0xe84f3b);
     this.input.keyboard.on("keydown-R", () => this.rotateSelectedAccess());
@@ -352,7 +359,8 @@ export class LayoutScene extends Phaser.Scene {
         level: this.levelIndex,
         deviceMode: this.deviceMode,
         playerCount: this.playerCount,
-        tutorialEnabled: this.tutorialEnabled
+        tutorialEnabled: this.tutorialEnabled,
+        role: this.role
       });
     } catch (error) {
       console.error("Could not save the GroupieCooked bar layout.", error);

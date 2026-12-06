@@ -22,12 +22,56 @@
     </div>
     <div id="game-container" aria-label="GroupieCooked browsergame"></div>
     <div id="phone-controls" class="phone-controls" aria-hidden="true">
-      <div id="phone-joystick" class="phone-joystick" role="application" aria-label="Loopjoystick">
-        <div class="phone-joystick-diamond"></div>
-        <div class="phone-joystick-ring"></div>
-        <div id="phone-joystick-thumb" class="phone-joystick-thumb"></div>
-      </div>
-      <button id="phone-action-btn" class="phone-action-btn" type="button">BEDIEN</button>
+      <aside id="phone-left-panel" class="phone-side-panel phone-side-left">
+        <div class="phone-hud-stack">
+          <div class="phone-card phone-stats-card">
+            <div class="phone-stat-row">
+              <span id="phone-level-label" class="phone-gold">LEVEL 1</span>
+              <span id="phone-clock-label" class="phone-mono">00:00</span>
+            </div>
+            <div class="phone-stat-row">
+              <span id="phone-mood-label" class="phone-mood">GEZELLIG</span>
+              <span id="phone-hand-label" class="phone-hand">LEEG</span>
+            </div>
+          </div>
+          <div id="phone-orders-panel" class="phone-card phone-orders-card" hidden>
+            <div class="phone-card-title">BONNEN</div>
+            <div id="phone-orders-list" class="phone-orders-list"></div>
+          </div>
+        </div>
+        <div class="phone-thumb-zone">
+          <div id="phone-joystick" class="phone-joystick" role="application" aria-label="Loopjoystick">
+            <div class="phone-joystick-diamond"></div>
+            <div class="phone-joystick-ring"></div>
+            <div id="phone-joystick-thumb" class="phone-joystick-thumb"></div>
+          </div>
+        </div>
+      </aside>
+      <aside id="phone-right-panel" class="phone-side-panel phone-side-right">
+        <div class="phone-hud-stack">
+          <div class="phone-top-buttons">
+            <button id="phone-sound-btn" class="phone-mini-btn" type="button">GELUID</button>
+            <button id="phone-pause-btn" class="phone-mini-btn phone-pause-btn" type="button" aria-label="Pauze">II</button>
+          </div>
+          <div class="phone-card phone-puzzle-card">
+            <div class="phone-stat-row">
+              <span class="phone-gold">PUZZEL</span>
+              <span id="phone-puzzle-count" class="phone-mono">0/20</span>
+            </div>
+            <div id="phone-puzzle-grid" class="phone-puzzle-grid" aria-hidden="true"></div>
+            <div id="phone-saldo-label" class="phone-saldo">SALDO: 0</div>
+          </div>
+          <div id="phone-feedback-chip" class="phone-feedback-chip" hidden></div>
+          <div id="phone-tutorial-card" class="phone-card phone-tutorial-card" hidden>
+            <div id="phone-tutorial-text" class="phone-tutorial-text"></div>
+            <button id="phone-tutorial-skip" class="phone-tutorial-skip" type="button">OVERSLAAN</button>
+          </div>
+        </div>
+        <div class="phone-thumb-zone phone-action-zone">
+          <div id="phone-prompt-chip" class="phone-prompt-chip">BEDIEN</div>
+          <button id="phone-action-btn" class="phone-action-btn" type="button">BEDIEN</button>
+        </div>
+      </aside>
     </div>
     <p class="game-caption">1 speler: WASD/pijltjes + spatie <span>·</span> 2 spelers: WASD + spatie / pijltjes + Enter <span>·</span> Esc pauze</p>
   </main>

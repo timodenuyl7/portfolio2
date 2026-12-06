@@ -1,6 +1,15 @@
 import { soundEffects } from "../audio/soundEffects.js";
 import { LEVELS } from "../data/products.js";
-import { getPuzzleBank, isSoundMuted, setSoundMuted } from "../data/upgrades.js";
+import {
+  getPlayerRole,
+  getPuzzleBank,
+  getUnlockedLevelIndex,
+  isSjaarsUnlocked,
+  isSoundMuted,
+  setPlayerRole,
+  setSoundMuted,
+  syncDocumentTitle
+} from "../data/upgrades.js";
 
 const UI_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 const TEXT_RES = typeof window !== "undefined" ? Math.min(Math.max(window.devicePixelRatio || 2, 2), 3) : 2;
@@ -12,18 +21,78 @@ export class MenuScene extends Phaser.Scene {
     this.deviceMode = null;
     this.playerCount = 1;
     this.tutorialEnabled = false;
+    this.role = null;
+    this.devHandled = false;
+  }
+
+  init(data = {}) {
+    if (data.role) this.role = data.role;
+    if (!this.devHandled && typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("devLevel") || params.has("devScene") || params.has("devRole")) {
+        this.devHandled = true;
+        const devRole = params.get("devRole") === "sjaars" ? "sjaars" : params.get("devRole") === "groupie" ? "groupie" : getPlayerRole();
+        const devLevel = params.has("devLevel")
+          ? Phaser.Math.Clamp(Number(params.get("devLevel")) || 0, 0, LEVELS.length - 1)
+          : 0;
+        const devDevice = params.get("devDevice") === "phone" ? "phone" : params.get("devDevice") === "laptop" ? "laptop" : null;
+        const devPlayers = Number(params.get("devPlayers")) === 2 ? 2 : 1;
+        const devScene = params.get("devScene");
+        this.level = devLevel;
+        this.role = devRole;
+        if (devDevice) this.deviceMode = devDevice;
+        this.playerCount = devDevice === "phone" ? 1 : devPlayers;
+        window.history.replaceState({}, "", window.location.pathname);
+        if (["pub", "layout", "shop"].includes(devScene)) {
+          this.pendingDevLaunch = {
+            scene: devScene,
+            level: devLevel,
+            role: devRole,
+            deviceMode: devDevice,
+            playerCount: this.playerCount
+          };
+        }
+      }
+    }
   }
 
   create() {
+    delete document.body.dataset.phonePub;
+    delete document.body.dataset.phoneControls;
+    if (this.scale.width !== 1120 || this.scale.height !== 720) {
+      this.scale.setGameSize(1120, 720);
+    }
     const { width, height } = this.scale;
     this.deviceMode ??= this.sys.game.device.input.touch || window.matchMedia("(pointer: coarse)").matches
       ? "phone"
       : "laptop";
     if (this.deviceMode === "phone") this.playerCount = 1;
     document.body.dataset.deviceMode = this.deviceMode;
-    delete document.body.dataset.phoneControls;
     this.scale.refresh();
 
+    const sjaarsUnlocked = isSjaarsUnlocked();
+    if (!this.pendingDevLaunch) {
+      this.role = sjaarsUnlocked ? (this.role ?? getPlayerRole()) : "groupie";
+    }
+    syncDocumentTitle(this.role);
+
+    if (this.pendingDevLaunch) {
+      const launch = this.pendingDevLaunch;
+      this.pendingDevLaunch = null;
+      const resolvedDevice = launch.deviceMode ?? this.deviceMode;
+      document.body.dataset.deviceMode = resolvedDevice;
+      this.scene.start(launch.scene, {
+        level: launch.level,
+        deviceMode: resolvedDevice,
+        playerCount: resolvedDevice === "phone" ? 1 : launch.playerCount,
+        tutorialEnabled: false,
+        role: launch.role,
+        returnTo: "menu"
+      });
+      return;
+    }
+
+    const isSjaars = this.role === "sjaars";
     const g = this.add.graphics();
     g.fillGradientStyle(0x263c32, 0x263c32, 0x17241e, 0x17241e, 1);
     g.fillRect(0, 0, width, height);
@@ -35,14 +104,16 @@ export class MenuScene extends Phaser.Scene {
     g.fillCircle(90, 82, 7);
     g.fillCircle(width - 90, 82, 7);
 
-    this.add.text(width / 2, 78, "GROUPIEBAR", {
+    this.add.text(width / 2, 74, isSjaars ? "SJAARSCOOKED" : "GROUPIEBAR", {
       fontFamily: UI_FONT, fontSize: "17px", fontStyle: "bold", color: "#f4c655", letterSpacing: 5, resolution: TEXT_RES
     }).setOrigin(0.5);
-    this.add.text(width / 2, 146, "De GroupieBar", {
-      fontFamily: "Georgia, serif", fontSize: "60px", color: "#f7eedc", resolution: TEXT_RES
+    this.add.text(width / 2, 138, isSjaars ? "De SjaarsBar" : "De GroupieBar", {
+      fontFamily: "Georgia, serif", fontSize: "58px", color: "#f7eedc", resolution: TEXT_RES
     }).setOrigin(0.5);
-    this.add.text(width / 2, 198, "Jij tapt. Jij bakt. Jij redt de avond.", {
-      fontFamily: UI_FONT, fontSize: "16px", color: "#c1cbbd", resolution: TEXT_RES
+    this.add.text(width / 2, 190, isSjaars
+      ? "Jij bent geïnstalleerd als Sjaars. Tap door terwijl je Groupie rent!"
+      : "Jij tapt. Jij bakt. Jij redt de avond.", {
+      fontFamily: UI_FONT, fontSize: "15px", color: "#c1cbbd", resolution: TEXT_RES
     }).setOrigin(0.5);
 
     this.soundButton = this.add.rectangle(width - 102, 42, 150, 34, 0x293e33)
@@ -63,17 +134,19 @@ export class MenuScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     const unlocked = this.getUnlockedLevel();
-    this.add.text(width / 2, 248, "KIES JE DIENST", {
+    this.add.text(width / 2, 236, "KIES JE DIENST", {
       fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 3, resolution: TEXT_RES
     }).setOrigin(0.5);
     const buttonWidth = 56;
     const gap = 14;
-    const firstX = width / 2 - (LEVELS.length * buttonWidth + (LEVELS.length - 1) * gap) / 2;
+    const slotCount = sjaarsUnlocked ? LEVELS.length : LEVELS.length + 1;
+    const firstX = width / 2 - (slotCount * buttonWidth + (slotCount - 1) * gap) / 2;
+    let teaserTextObj = null;
     LEVELS.forEach((level, index) => {
       const x = firstX + index * (buttonWidth + gap);
-      const y = 294;
+      const y = 278;
       const available = index <= unlocked;
-      const bg = this.add.rectangle(x + buttonWidth / 2, y, buttonWidth, 46, available ? 0x405444 : 0x28362e)
+      const bg = this.add.rectangle(x + buttonWidth / 2, y, buttonWidth, 44, available ? 0x405444 : 0x28362e)
         .setStrokeStyle(1, available ? 0x87956a : 0x3a4940)
         .setInteractive({ useHandCursor: available });
       const number = this.add.text(x + buttonWidth / 2, y, String(index + 1), {
@@ -91,15 +164,74 @@ export class MenuScene extends Phaser.Scene {
       }
     });
 
+    if (!sjaarsUnlocked) {
+      const teaserX = firstX + LEVELS.length * (buttonWidth + gap) + buttonWidth / 2;
+      const teaserY = 278;
+      const teaserBg = this.add.rectangle(teaserX, teaserY, buttonWidth, 44, 0x233029)
+        .setStrokeStyle(1.5, 0x9b8242)
+        .setInteractive({ useHandCursor: true });
+      this.add.text(teaserX, teaserY - 6, "8", {
+        fontFamily: UI_FONT, fontSize: "17px", fontStyle: "bold", color: "#8c876c", resolution: TEXT_RES
+      }).setOrigin(0.5);
+      this.add.text(teaserX, teaserY + 11, "LID?", {
+        fontFamily: UI_FONT, fontSize: "8px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1, resolution: TEXT_RES
+      }).setOrigin(0.5);
+      teaserBg.on("pointerdown", () => {
+        soundEffects.playPop();
+        if (teaserTextObj) {
+          this.tweens.killTweensOf(teaserTextObj);
+          teaserTextObj.setScale(1.08);
+          this.tweens.add({ targets: teaserTextObj, scale: 1, duration: 220, ease: "Back.easeOut" });
+        }
+      });
+    }
+
     const chosen = LEVELS[this.level];
-    this.add.text(width / 2, 342, chosen.title, {
-      fontFamily: "Georgia, serif", fontSize: "20px", fontStyle: "italic", color: "#f4c655", resolution: TEXT_RES
+    this.add.text(width / 2, 322, chosen.title, {
+      fontFamily: "Georgia, serif", fontSize: "19px", fontStyle: "italic", color: "#f4c655", resolution: TEXT_RES
     }).setOrigin(0.5);
-    this.add.text(width / 2, 367, chosen.subtitle ?? "", {
+    this.add.text(width / 2, 345, chosen.subtitle ?? "", {
       fontFamily: UI_FONT, fontSize: "12px", color: "#cbd4c4", resolution: TEXT_RES
     }).setOrigin(0.5);
 
-    this.add.text(width / 2, 400, "KIES JE APPARAAT", {
+    if (!sjaarsUnlocked) {
+      teaserTextObj = this.add.text(width / 2, 370, "Voltooi alle 7 avonden en wordt geinstalleerd als Lid voor meer functies...", {
+        fontFamily: "Georgia, serif", fontSize: "12.5px", fontStyle: "italic", color: "#f4c655", resolution: TEXT_RES
+      }).setOrigin(0.5);
+    }
+
+    if (sjaarsUnlocked) {
+      this.add.text(width / 2, 372, "KIES JE STAND", {
+        fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 2, resolution: TEXT_RES
+      }).setOrigin(0.5);
+      [
+        { role: "groupie", label: "GROUPIECOOKED", x: width / 2 - 92 },
+        { role: "sjaars", label: "SJAARSCOOKED", x: width / 2 + 92 }
+      ].forEach(({ role, label, x }) => {
+        const active = this.role === role;
+        const btn = this.add.rectangle(x, 398, 168, 30, active ? 0x355041 : 0x26382e)
+          .setStrokeStyle(active ? 2 : 1, active ? 0xf4c655 : 0x87956a)
+          .setInteractive({ useHandCursor: true });
+        this.add.text(x, 398, label, {
+          fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold",
+          color: active ? "#f4c655" : "#d8dfce", letterSpacing: 1, resolution: TEXT_RES
+        }).setOrigin(0.5);
+        btn.on("pointerdown", () => {
+          soundEffects.playPop();
+          this.role = setPlayerRole(role);
+          syncDocumentTitle(this.role);
+          this.scene.restart({ role: this.role });
+        });
+      });
+    }
+
+    const deviceLabelY = sjaarsUnlocked ? 426 : 404;
+    const deviceBtnY = sjaarsUnlocked ? 450 : 428;
+    const playerLabelY = sjaarsUnlocked ? 479 : 462;
+    const playerBtnY = sjaarsUnlocked ? 503 : 486;
+    const tutorialY = sjaarsUnlocked ? 540 : 530;
+
+    this.add.text(width / 2, deviceLabelY, "KIES JE APPARAAT", {
       fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 2, resolution: TEXT_RES
     }).setOrigin(0.5);
     this.deviceModeButtons = {};
@@ -107,9 +239,9 @@ export class MenuScene extends Phaser.Scene {
       { mode: "laptop", label: "LAPTOP", x: width / 2 - 82 },
       { mode: "phone", label: "TELEFOON", x: width / 2 + 82 }
     ].forEach(({ mode, label, x }) => {
-      const button = this.add.rectangle(x, 428, 148, 34, 0x405444)
+      const button = this.add.rectangle(x, deviceBtnY, 148, 30, 0x405444)
         .setInteractive({ useHandCursor: true });
-      this.add.text(x, 428, label, {
+      this.add.text(x, deviceBtnY, label, {
         fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold",
         color: "#f7eedc", letterSpacing: 1, resolution: TEXT_RES
       }).setOrigin(0.5);
@@ -121,7 +253,7 @@ export class MenuScene extends Phaser.Scene {
     });
     this.updateDeviceModeButtons();
 
-    this.playerCountTitle = this.add.text(width / 2, 463, "LAPTOP: AANTAL SPELERS", {
+    this.playerCountTitle = this.add.text(width / 2, playerLabelY, "LAPTOP: AANTAL SPELERS", {
       fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 2, resolution: TEXT_RES
     }).setOrigin(0.5);
     this.playerCountButtons = {};
@@ -129,9 +261,9 @@ export class MenuScene extends Phaser.Scene {
       { count: 1, label: "1 SPELER", x: width / 2 - 82 },
       { count: 2, label: "2 SPELERS", x: width / 2 + 82 }
     ].forEach(({ count, label, x }) => {
-      const button = this.add.rectangle(x, 491, 148, 34, 0x405444)
+      const button = this.add.rectangle(x, playerBtnY, 148, 30, 0x405444)
         .setInteractive({ useHandCursor: true });
-      const buttonLabel = this.add.text(x, 491, label, {
+      const buttonLabel = this.add.text(x, playerBtnY, label, {
         fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold",
         color: "#f7eedc", letterSpacing: 1, resolution: TEXT_RES
       }).setOrigin(0.5);
@@ -143,9 +275,9 @@ export class MenuScene extends Phaser.Scene {
     });
     this.updatePlayerCountButtons();
 
-    this.tutorialButton = this.add.rectangle(width / 2, 534, 250, 32, 0x405444)
+    this.tutorialButton = this.add.rectangle(width / 2, tutorialY, 250, 30, 0x405444)
       .setInteractive({ useHandCursor: true });
-    this.tutorialLabel = this.add.text(width / 2, 534, "", {
+    this.tutorialLabel = this.add.text(width / 2, tutorialY, "", {
       fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold",
       color: "#f7eedc", letterSpacing: 1, resolution: TEXT_RES
     }).setOrigin(0.5);
@@ -160,7 +292,7 @@ export class MenuScene extends Phaser.Scene {
     const shopX = width / 2 + 10;
     const helpX = width / 2 + 215;
 
-    const play = this.add.rectangle(playX, 588, 210, 50, 0xe84f3b).setInteractive({ useHandCursor: true });
+    const play = this.add.rectangle(playX, 588, 210, 48, 0xe84f3b).setInteractive({ useHandCursor: true });
     this.add.text(playX, 588, "BAR INDELEN", {
       fontFamily: UI_FONT, fontSize: "14px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 1.5, resolution: TEXT_RES
     }).setOrigin(0.5);
@@ -170,11 +302,12 @@ export class MenuScene extends Phaser.Scene {
         level: this.level,
         deviceMode: this.deviceMode,
         playerCount: this.playerCount,
-        tutorialEnabled: this.tutorialEnabled
+        tutorialEnabled: this.tutorialEnabled,
+        role: this.role
       });
     });
 
-    const shop = this.add.rectangle(shopX, 588, 190, 50, 0x355041)
+    const shop = this.add.rectangle(shopX, 588, 190, 48, 0x355041)
       .setStrokeStyle(1.5, 0xf4c655).setInteractive({ useHandCursor: true });
     this.add.text(shopX, 588, "PUZZELWINKEL", {
       fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1, resolution: TEXT_RES
@@ -186,11 +319,12 @@ export class MenuScene extends Phaser.Scene {
         deviceMode: this.deviceMode,
         playerCount: this.playerCount,
         tutorialEnabled: this.tutorialEnabled,
+        role: this.role,
         returnTo: "menu"
       });
     });
 
-    const help = this.add.rectangle(helpX, 588, 170, 50, 0x405444)
+    const help = this.add.rectangle(helpX, 588, 170, 48, 0x405444)
       .setStrokeStyle(1, 0x9ca981).setInteractive({ useHandCursor: true });
     this.add.text(helpX, 588, "UITLEG", {
       fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#f7eedc", letterSpacing: 1.5, resolution: TEXT_RES
@@ -204,8 +338,11 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: UI_FONT, fontSize: "11px", color: "#9ba99b", letterSpacing: 0.5, resolution: TEXT_RES
     }).setOrigin(0.5);
     this.updateControlHint();
-    this.add.text(width / 2, height - 18, "Een studentenkroeg op een drukke avond", {
-      fontFamily: "Georgia, serif", fontSize: "14px", fontStyle: "italic", color: "#7f9182", resolution: TEXT_RES
+
+    this.add.text(width / 2, height - 18, isSjaars
+      ? "SjaarsCooked · Een studentenkroeg op een drukke avond"
+      : "Een studentenkroeg op een drukke avond", {
+      fontFamily: "Georgia, serif", fontSize: "13px", fontStyle: "italic", color: "#7f9182", resolution: TEXT_RES
     }).setOrigin(0.5);
   }
 
@@ -272,9 +409,12 @@ export class MenuScene extends Phaser.Scene {
     panel.add(this.add.text(width / 2, height / 2 - 165, "ZO WERKT DE BAR", {
       fontFamily: "Georgia, serif", fontSize: "32px", color: "#f7eedc", resolution: TEXT_RES
     }).setOrigin(0.5));
-    panel.add(this.add.text(width / 2, height / 2 - 95,
-      "DOEL: maak bestellingen compleet en vul de puzzel tot 20 stukken.\n\n1. Neem bij een wachtend Lid de bestelling op.\n2. Pak het juiste glas en tap het drankje (of frituur de snack en leg hem op een bordje).\n3. Serveer het bij elk Lid dat dat product op de bon heeft.\n\nSnelle service levert bonus-puzzelstukjes op voor de Puzzelwinkel!\nDaar koop je upgrades met je verdiende puzzelstukjes.\n\nLAPTOP 1 SPELER: WASD of pijltjes + spatie.\nLAPTOP 2 SPELERS: speler 1 WASD + spatie · speler 2 pijltjes + Enter.\nTELEFOON: houd het scherm horizontaal · joystick links · BEDIEN rechts.",
-      { fontFamily: UI_FONT, fontSize: "13px", color: "#e4e6d9", align: "center", lineSpacing: 5, wordWrap: { width: 610 }, resolution: TEXT_RES }
+    const sjaarsHelp = this.role === "sjaars"
+      ? "\n\nSJAARS-STAND: jij tapt en zet drankjes op de bar; jouw automatische Groupie neemt bonnen op en serveert de hele zaal!"
+      : "";
+    panel.add(this.add.text(width / 2, height / 2 - 102,
+      `DOEL: maak bestellingen compleet en vul de puzzel tot 20 stukken.\n\n1. Neem bij een wachtend Lid de bestelling op.\n2. Pak het juiste glas en tap het drankje (of frituur de snack en leg hem op een bordje).\n3. Serveer het bij elk Lid dat dat product op de bon heeft.\n\nSnelle service levert bonus-puzzelstukjes op voor de Puzzelwinkel!${sjaarsHelp}\n\nLAPTOP 1 SPELER: WASD of pijltjes + spatie.\nLAPTOP 2 SPELERS: speler 1 WASD + spatie · speler 2 pijltjes + Enter.\nTELEFOON: houd het scherm horizontaal · joystick links · BEDIEN rechts.`,
+      { fontFamily: UI_FONT, fontSize: "12.5px", color: "#e4e6d9", align: "center", lineSpacing: 4, wordWrap: { width: 610 }, resolution: TEXT_RES }
     ).setOrigin(0.5, 0));
     const close = this.add.rectangle(width / 2, height / 2 + 184, 190, 48, 0xe84f3b)
       .setInteractive({ useHandCursor: true });
@@ -289,10 +429,6 @@ export class MenuScene extends Phaser.Scene {
   }
 
   getUnlockedLevel() {
-    try {
-      return Math.max(0, Math.min(LEVELS.length - 1, Number(localStorage.getItem("groupieCookedUnlocked") || 0)));
-    } catch {
-      return 0;
-    }
+    return getUnlockedLevelIndex(LEVELS.length - 1);
   }
 }

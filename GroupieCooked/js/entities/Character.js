@@ -2,6 +2,7 @@ export class Character {
   constructor(scene, options = {}) {
     this.scene = scene;
     this.isPlayer = Boolean(options.isPlayer);
+    this.outfit = options.outfit ?? (this.isPlayer ? "groupie" : "member");
     this.gender = options.gender ?? "man";
     this.hair = options.hair ?? 0x33231e;
     this.skin = options.skin ?? 0xe5ae83;
@@ -38,7 +39,7 @@ export class Character {
     g.fillRoundedRect(2, -13, 8, 15, 3);
     const raiseLeft = this.cheering && this.cheersSide === "right";
     const raiseRight = this.cheering && this.cheersSide !== "right";
-    if (this.isPlayer) {
+    if (this.outfit === "groupie") {
       g.fillStyle(0x111312);
       g.fillRoundedRect(-15, -43, 30, 34, 7);
       g.fillRoundedRect(-21, -37, 7, 18, 3);
