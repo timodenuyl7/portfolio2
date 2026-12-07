@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>GroupieCooked / SjaarsCooked — Nieuw Thema Schets</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --obsidian: #0d0b0a;
+      --obsidian-panel: #14100f;
+      --crimson-dark: #580e0d;
+      --crimson-mid: #8e1916;
+      --crimson-bright: #a6221e;
+      --neon-red: #e84f3b;
+      --brass: #d6a64c;
+      --gold: #f4c655;
+      --cream: #f7eedc;
+      --muted: #b8aba1;
+      --oak-light: #715236;
+      --oak-dark: #5c4129;
+      --bar-wood: #8c633b;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: #090808;
+      color: var(--cream);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Preview Toolbar */
+    .preview-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 22px;
+      background: rgba(13, 11, 10, 0.94);
+      border-bottom: 1px solid rgba(214, 166, 76, 0.28);
+      backdrop-filter: blur(8px);
+    }
+    .preview-brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .preview-kicker {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+    .preview-title {
+      margin: 0;
+      font-family: Georgia, serif;
+      font-size: 18px;
+      font-weight: 400;
+      color: var(--cream);
+    }
+    .preview-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .seg-group {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 8px;
+      background: #171211;
+      border: 1px solid rgba(214, 166, 76, 0.25);
+      gap: 3px;
+    }
+    .seg-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .seg-btn:hover { color: var(--cream); }
+    .seg-btn.is-active {
+      background: #0a0808;
+      color: var(--cream);
+      border-color: var(--neon-red);
+      box-shadow: 0 0 12px rgba(232, 79, 59, 0.35);
+    }
+    .seg-btn.is-gold.is-active {
+      border-color: var(--brass);
+      color: var(--gold);
+      box-shadow: 0 0 10px rgba(244, 198, 85, 0.2);
+    }
+    .back-link {
+      text-decoration: none;
+      color: var(--gold);
+      border: 1px solid rgba(214, 166, 76, 0.45);
+      background: #191311;
+      padding: 8px 13px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .back-link:hover {
+      border-color: var(--gold);
+      background: #231917;
+    }
+
+    /* Stage Workspace */
+    .workspace {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 20px 36px;
+      display: grid;
+      gap: 24px;
+    }
+    .workspace.is-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .screen-block {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .screen-block.is-visible {
+      display: flex;
+    }
+    .screen-label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .screen-label strong {
+      color: var(--cream);
+      font-size: 13px;
+      letter-spacing: 0.04em;
+    }
+
+    /* ============================================================
+       SKETCH 1: MENU SCREEN (14:9 Canvas Representation)
+       ============================================================ */
+    .menu-canvas {
+      position: relative;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      aspect-ratio: 14 / 9;
+      background-color: #0e0c0b;
+      background-image:
+        radial-gradient(circle at 50% 18%, rgba(232, 79, 59, 0.14), transparent 44%),
+        radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 8px 8px;
+      border: 1px solid rgba(214, 166, 76, 0.35);
+      border-radius: 10px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      padding: clamp(12px, 2vw, 22px) clamp(14px, 2.2vw, 26px);
+    }
+
+    /* Crimson diagonal ribbon across middle of Menu */
+    .menu-crimson-band {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 29%;
+      height: 49%;
+      background:
+        repeating-linear-gradient(
+          -35deg,
+          rgba(0, 0, 0, 0.12) 0px,
+          rgba(0, 0, 0, 0.12) 4px,
+          transparent 4px,
+          transparent 10px
+        ),
+        linear-gradient(180deg, #4b0c0b 0%, #8e1916 14%, #9c1d19 50%, #7d1412 86%, #3f0909 100%);
+      box-shadow: inset 0 24px 36px rgba(10, 8, 8, 0.72), inset 0 -24px 36px rgba(10, 8, 8, 0.75);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Decorative doodles SVG layer */
+    .menu-doodles {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.92;
+    }
+
+    .menu-top-row {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .menu-bank-chip {
+      background: rgba(14, 12, 11, 0.92);
+      border: 1px solid rgba(214, 166, 76, 0.48);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: clamp(9px, 1vw, 12px);
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 0.05em;
+    }
+    .menu-top-right {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-end;
+    }
+    .sketch-mini-btn {
+      appearance: none;
+      min-width: clamp(104px, 12.5vw, 146px);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: clamp(8.5px, 0.9vw, 11px);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+    }
+    .sketch-mini-btn:active { transform: translateY(1px); }
+    .sketch-mini-sound {
+      background: #1a1110;
+      border: 1px solid rgba(214, 166, 76, 0.65);
+      color: var(--cream);
+    }
+    .sketch-mini-reset {
+      background: #3c1412;
+      border: 1px solid var(--neon-red);
+      color: #ffb8ac;
+      box-shadow: 0 0 12px rgba(232, 79, 59, 0.25);
+    }
+
+    /* Menu Hero Header */
+    .menu-center-stack {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 2px;
+    }
+    .menu-hero {
+      text-align: center;
+      margin-bottom: clamp(8px, 1.2vw, 14px);
+    }
+    .menu-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: clamp(11px, 1.35vw, 16px);
+      font-weight: 800;
+      letter-spacing: 0.26em;
+      color: var(--neon-red);
+      text-shadow: 0 0 12px rgba(232, 79, 59, 0.45);
+    }
+    .menu-kicker::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 8px var(--gold);
+    }
+    .menu-hero h2 {
+      margin: 2px 0 4px;
+      font-family: Georgia, serif;
+      font-size: clamp(28px, 4.4vw, 54px);
+      font-weight: 400;
+      color: var(--cream);
+      text-shadow: 0 2px 18px rgba(232, 79, 59, 0.35), 0 4px 14px rgba(0, 0, 0, 0.8);
+      line-height: 1.05;
+    }
+    .menu-subtitle {
+      margin: 0;
+      font-size: clamp(10px, 1.15vw, 14px);
+      color: #ded3c6;
+    }
+
+    /* Crimson band controls */
+    .menu-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(5px, 0.7vw, 8px);
+      width: 100%;
+    }
+    .group-label {
+      font-size: clamp(8px, 0.85vw, 10px);
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      color: var(--cream);
+      opacity: 0.92;
+      margin-top: 2px;
+    }
+    .levels-row {
+      display: flex;
+      gap: clamp(5px, 0.8vw, 10px);
+    }
+    .lvl-btn {
+      appearance: none;
+      width: clamp(32px, 4.3vw, 50px);
+      height: clamp(26px, 3.4vw, 40px);
+      border-radius: 6px;
+      background: #1b1716;
+      border: 1.5px solid var(--brass);
+      color: var(--cream);
+      font-family: inherit;
+      font-size: clamp(12px, 1.5vw, 18px);
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .lvl-btn.is-active {
+      background: #080707;
+      border: 2px solid var(--neon-red);
+      box-shadow: 0 0 16px rgba(232, 79, 59, 0.65);
+      color: #ffffff;
+    }
+    .level-desc {
+      text-align: center;
+      margin: 2px 0;
+    }
+    .level-desc-title {
+      font-family: Georgia, serif;
+      font-style: italic;
+      font-size: clamp(13px, 1.45vw, 18px);
+      color: var(--gold);
+    }
+    .level-desc-sub {
+      font-size: clamp(9px, 1vw, 11.5px);
+      color: #f0e3d1;
+    }
+    .choice-row {
+      display: flex;
+      gap: 10px;
+    }
+    .choice-btn {
+      appearance: none;
+      min-width: clamp(104px, 13.5vw, 158px);
+      padding: clamp(4px, 0.55vw, 7px) 12px;
+      border-radius: 6px;
+      background: #1b1716;
+      border: 1.5px solid var(--brass);
+      color: var(--cream);
+      font-family: inherit;
+      font-size: clamp(8.5px, 0.9vw, 11px);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .choice-btn.is-active {
+      background: #080707;
+      border: 2px solid var(--neon-red);
+      color: #ff7c6b;
+      box-shadow: 0 0 15px rgba(232, 79, 59, 0.58);
+    }
+    .tutorial-btn {
+      appearance: none;
+      min-width: clamp(136px, 18vw, 210px);
+      padding: clamp(4px, 0.55vw, 7px) 14px;
+      border-radius: 6px;
+      background: #191514;
+      border: 1.5px solid var(--brass);
+      color: var(--cream);
+      font-family: inherit;
+      font-size: clamp(8.5px, 0.9vw, 11px);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      margin-top: 2px;
+    }
+    .tutorial-btn.is-on {
+      border-color: var(--neon-red);
+      color: var(--gold);
+      box-shadow: 0 0 12px rgba(232, 79, 59, 0.45);
+    }
+
+    /* Menu Bottom Grid (Left form, Center actions, Right Tikkie) */
+    .menu-bottom-area {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: clamp(120px, 19%, 205px) 1fr clamp(104px, 14%, 152px);
+      align-items: end;
+      gap: 14px;
+      margin-top: clamp(6px, 1vw, 10px);
+    }
+    .sketch-card {
+      background: rgba(14, 11, 10, 0.93);
+      border: 1.5px solid rgba(232, 79, 59, 0.72);
+      border-radius: 9px;
+      padding: clamp(6px, 0.8vw, 10px);
+      box-shadow: 0 0 16px rgba(232, 79, 59, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sketch-card.is-gold-border {
+      border-color: rgba(214, 166, 76, 0.7);
+      box-shadow: 0 0 14px rgba(244, 198, 85, 0.14);
+    }
+    .card-kicker {
+      font-size: clamp(7px, 0.78vw, 9px);
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: var(--gold);
+    }
+    .mock-input {
+      background: #0c0a09;
+      border: 1px solid rgba(232, 79, 59, 0.45);
+      border-radius: 4px;
+      padding: 3px 6px;
+      font-size: clamp(7px, 0.8vw, 9.5px);
+      color: #8f847c;
+    }
+    .mock-send-btn {
+      background: #4e1412;
+      border: 1px solid var(--neon-red);
+      color: var(--cream);
+      border-radius: 5px;
+      padding: 4px 6px;
+      font-size: clamp(7.5px, 0.85vw, 10px);
+      font-weight: 800;
+      text-align: center;
+    }
+    .menu-primary-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 14px;
+    }
+    .primary-cta {
+      appearance: none;
+      padding: clamp(8px, 1vw, 12px) clamp(14px, 1.8vw, 24px);
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: clamp(10px, 1.1vw, 13px);
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+    .primary-cta.is-red {
+      background: #3d1210;
+      border: 2px solid var(--neon-red);
+      color: var(--cream);
+      box-shadow: 0 0 18px rgba(232, 79, 59, 0.45);
+    }
+    .primary-cta.is-brass {
+      background: #1b1514;
+      border: 1.5px solid var(--brass);
+      color: var(--gold);
+    }
+    .primary-cta.is-subtle {
+      background: #171413;
+      border: 1.5px solid rgba(214, 166, 76, 0.55);
+      color: var(--cream);
+    }
+    .tikkie-copy {
+      margin: 0;
+      font-size: clamp(7px, 0.78vw, 9px);
+      line-height: 1.3;
+      color: #e4d8ca;
+    }
+    .tikkie-cta {
+      background: #c93727;
+      border: 1px solid #ffb996;
+      color: #fff8e9;
+      border-radius: 5px;
+      padding: 4px 6px;
+      font-size: clamp(8px, 0.85vw, 10px);
+      font-weight: 800;
+      text-align: center;
+      box-shadow: 0 0 12px rgba(232, 79, 59, 0.4);
+    }
+    .menu-footer-line {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      font-family: Georgia, serif;
+      font-style: italic;
+      font-size: clamp(8.5px, 0.95vw, 12px);
+      color: #8b7f76;
+      margin-top: 2px;
+    }
+
+    /* ============================================================
+       SKETCH 2: IN-GAME PUB SCREEN (16:9 Stage Representation)
+       ============================================================ */
+    .pub-stage-shell {
+      position: relative;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      aspect-ratio: 16 / 9;
+      background: #0d0c0b;
+      border: 1px solid rgba(214, 166, 76, 0.35);
+      border-radius: 10px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: clamp(6px, 0.9vw, 10px) clamp(10px, 1.5vw, 18px);
+    }
+    /* Crimson mid wall behind pub */
+    .pub-stage-crimson {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 37%;
+      height: 29%;
+      background: linear-gradient(180deg, #5d0f0d 0%, #991c18 50%, #570e0c 100%);
+      opacity: 0.95;
+      pointer-events: none;
+      z-index: 0;
+    }
+    /* Top Bunting & Confetti layer */
+    .pub-festive-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .pub-outer-top {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: clamp(9px, 1vw, 13px);
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      padding: 0 4px 5px;
+    }
+    .pub-outer-brand span { color: var(--neon-red); }
+    .pub-outer-sub {
+      color: #c7baad;
+      font-size: clamp(7.5px, 0.8vw, 10px);
+      letter-spacing: 0.18em;
+    }
+
+    /* Inner 14:9 Pub Canvas */
+    .pub-canvas-frame {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      width: min(100%, calc(100% * 0.92));
+      margin: 0 auto;
+      background: #14100f;
+      border: 1px solid rgba(232, 79, 59, 0.35);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(5px, 0.8vw, 9px) clamp(8px, 1.2vw, 14px);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.75);
+    }
+
+    /* HUD Bar */
+    .pub-hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #120e0d;
+      border: 1.5px solid var(--neon-red);
+      box-shadow: 0 0 14px rgba(232, 79, 59, 0.35);
+      border-radius: 8px;
+      padding: 5px 8px;
+    }
+    .hud-title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+    .hud-title-top {
+      font-size: clamp(8px, 0.95vw, 11.5px);
+      font-weight: 800;
+      color: var(--gold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hud-title-sub {
+      font-size: clamp(7px, 0.8vw, 10px);
+      color: #d7cbbe;
+      font-weight: 700;
+    }
+    .hud-cells {
+      display: flex;
+      align-items: center;
+      gap: clamp(4px, 0.6vw, 7px);
+      flex-wrap: nowrap;
+    }
+    .hud-cell {
+      background: #1a1211;
+      border: 1px solid rgba(232, 79, 59, 0.65);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: clamp(7px, 0.8vw, 10px);
+      font-weight: 800;
+      color: var(--cream);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud-cell.is-mood { color: #b7d28c; border-color: rgba(214, 166, 76, 0.65); }
+    .hud-cell.is-btn { background: #261412; cursor: pointer; }
+
+    /* Middle Room (Wall + Checkered Wood Floor + Puzzle overlay) */
+    .pub-room-wrap {
+      position: relative;
+      flex: 1;
+      margin: 6px 0;
+      border: 2px solid #4e3b28;
+      background:
+        radial-gradient(ellipse 68% 58% at 50% 44%, rgba(244, 198, 85, 0.16) 0%, transparent 72%),
+        repeating-conic-gradient(var(--oak-light) 0% 25%, var(--oak-dark) 0% 50%) 50% / 14.28% 22.22%;
+      overflow: hidden;
+      box-shadow: inset 0 18px 34px rgba(10, 7, 6, 0.72), inset 0 -18px 30px rgba(10, 7, 6, 0.55);
+    }
+    .pub-back-wall {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 15%;
+      background: linear-gradient(180deg, #1b1411 0%, #3a271c 100%);
+      border-bottom: 2px solid #593d27;
+    }
+    .pub-wall-sign {
+      position: absolute;
+      left: 9%;
+      top: 4%;
+      padding: 3px 18px;
+      background: #110d0c;
+      border: 1.5px solid var(--neon-red);
+      box-shadow: 0 0 12px rgba(232, 79, 59, 0.5);
+      border-radius: 5px;
+      font-size: clamp(8px, 0.95vw, 11.5px);
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: var(--cream);
+      z-index: 4;
+    }
+    .pub-puzzle-panel {
+      position: absolute;
+      right: 1.6%;
+      top: -2%;
+      width: 22%;
+      background: rgba(16, 13, 12, 0.94);
+      border: 1.5px solid var(--neon-red);
+      box-shadow: 0 0 16px rgba(232, 79, 59, 0.35);
+      border-radius: 8px;
+      padding: 6px;
+      z-index: 5;
+    }
+    .pub-puzzle-title {
+      text-align: center;
+      font-size: clamp(7px, 0.8vw, 10px);
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+    .pub-puzzle-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 2px;
+    }
+    .puzzle-slot {
+      aspect-ratio: 1.45 / 1;
+      border-radius: 2px;
+      background: #231e1c;
+      border: 1px solid rgba(214, 166, 76, 0.25);
+    }
+    .puzzle-slot.is-filled-black { background: #141414; border-color: #d6a64c; }
+    .puzzle-slot.is-filled-red { background: #c92b24; border-color: #f4c655; }
+
+    /* Room SVG scene (Bar, stations, tables, Groupie, Sjaars, Leden, string lights) */
+    .pub-room-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+    }
+
+    /* Bottom Feedback + Prompt Bar */
+    .pub-bottom-bars {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+    .pub-feedback-pill {
+      background: #14100f;
+      border: 1.5px solid var(--neon-red);
+      box-shadow: 0 0 14px rgba(232, 79, 59, 0.35);
+      border-radius: 7px;
+      padding: 4px 16px;
+      font-size: clamp(8.5px, 0.95vw, 11.5px);
+      font-weight: 700;
+      color: var(--gold);
+      text-align: center;
+    }
+    .pub-prompt-bar {
+      background: #14100f;
+      border: 1.5px solid var(--neon-red);
+      box-shadow: 0 0 12px rgba(232, 79, 59, 0.32);
+      border-radius: 6px;
+      padding: 3px 14px;
+      font-size: clamp(8px, 0.9vw, 10.5px);
+      font-weight: 800;
+      color: var(--cream);
+      letter-spacing: 0.06em;
+    }
+    .pub-caption-line {
+      position: relative;
+      z-index: 3;
+      text-align: center;
+      font-size: clamp(8px, 0.85vw, 11px);
+      color: #a99b8e;
+      padding-top: 4px;
+    }
+    .pub-caption-line span { color: var(--neon-red); }
+
+    /* Palette Summary Strip */
+    .palette-card {
+      max-width: 1120px;
+      margin: 0 auto;
+      width: 100%;
+      background: #13100f;
+      border: 1px solid rgba(214, 166, 76, 0.28);
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .swatch {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--cream);
+    }
+    .swatch-box {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    .swatch-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+    .swatch-meta span { font-size: 10px; color: var(--muted); font-family: ui-monospace, monospace; }
+
+    /* Groupie mode toggle state override for preview */
+    body[data-preview-role="groupie"] .menu-crimson-band {
+      background:
+        repeating-linear-gradient(
+          -35deg,
+          rgba(0, 0, 0, 0.12) 0px,
+          rgba(0, 0, 0, 0.12) 4px,
+          transparent 4px,
+          transparent 10px
+        ),
+        linear-gradient(180deg, #37100f 0%, #6d1815 16%, #7d1b18 50%, #5c1210 84%, #2d0908 100%);
+    }
+  </style>
+</head>
+<body data-preview-role="sjaars">
+  <header class="preview-bar">
+    <div class="preview-brand">
+      <span class="preview-kicker">Thema-schets (nog niet live)</span>
+      <h1 class="preview-title">Kroeg-thema: Diepzwart, Crimson-rood &amp; Warm Messing</h1>
+    </div>
+    <div class="preview-controls">
+      <div class="seg-group" role="tablist" aria-label="Schermkeuze">
+        <button type="button" class="seg-btn is-active" data-view="both">Beide schermen</button>
+        <button type="button" class="seg-btn" data-view="menu">Alleen Startscherm</button>
+        <button type="button" class="seg-btn" data-view="pub">Alleen In de kroeg</button>
+      </div>
+      <div class="seg-group" role="tablist" aria-label="Thema stand">
+        <button type="button" class="seg-btn is-gold is-active" data-role="sjaars">SjaarsCooked</button>
+        <button type="button" class="seg-btn is-gold" data-role="groupie">GroupieCooked</button>
+      </div>
+      <a class="back-link" href="./dev.html">Terug naar Dev</a>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- SCREEN 1: MENU -->
+    <section id="block-menu" class="screen-block is-visible">
+      <div class="screen-label">
+        <strong>1. Startscherm-schets (klikbaar om knoppen &amp; glow te testen)</strong>
+        <span>Obsidiaan achterzijde · Crimson-band · Neon-rode selectie · Messing randen</span>
+      </div>
+
+      <div class="menu-canvas">
+        <div class="menu-crimson-band"></div>
+
+        <!-- Subtle pub doodles -->
+        <svg class="menu-doodles" viewBox="0 0 1120 720" preserveAspectRatio="none" aria-hidden="true">
+          <!-- Confetti / sparks header -->
+          <path d="M295 86 L305 112 L313 108 Z" fill="none" stroke="#e84f3b" stroke-width="2" />
+          <path d="M326 68 Q334 86 322 104" fill="none" stroke="#d6a64c" stroke-width="2" stroke-linecap="round" />
+          <circle cx="818" cy="84" r="3" fill="#f4c655" />
+          <path d="M808 84 L828 84 M818 74 L818 94 M811 77 L825 91 M825 77 L811 91" stroke="#f4c655" stroke-width="1.6" />
+          <circle cx="848" cy="116" r="5" fill="none" stroke="#e84f3b" stroke-width="2" />
+          <!-- Left pint glass above crimson band -->
+          <g transform="translate(220, 178) rotate(-14)">
+            <path d="M0 0 L28 0 L23 42 L5 42 Z" fill="#8e521e" stroke="#f7eedc" stroke-width="2" />
+            <path d="M-2 -2 Q7 -10 14 -3 Q21 -10 30 -2 L28 8 L0 8 Z" fill="#f7eedc" />
+          </g>
+          <!-- Right snack box -->
+          <g transform="translate(866, 172) rotate(12)">
+            <path d="M0 10 L32 10 L27 46 L5 46 Z" fill="#c92b24" stroke="#f7eedc" stroke-width="2" />
+            <circle cx="9" cy="7" r="5" fill="#f7eedc" />
+            <circle cx="17" cy="4" r="6" fill="#f7eedc" />
+            <circle cx="24" cy="7" r="5" fill="#f7eedc" />
+          </g>
+          <!-- Left Weizen glass -->
+          <g transform="translate(216, 408) rotate(-15)">
+            <path d="M4 0 L26 0 L22 50 L8 50 Z" fill="#d8902b" stroke="#f7eedc" stroke-width="2" />
+            <ellipse cx="15" cy="0" rx="12" ry="6" fill="#fff7e2" />
+          </g>
+          <!-- Right pint -->
+          <g transform="translate(874, 434) rotate(12)">
+            <path d="M0 0 L28 0 L23 44 L5 44 Z" fill="#b82722" stroke="#f7eedc" stroke-width="2" />
+            <path d="M2 8 L26 8" stroke="#f4c655" stroke-width="2" />
+          </g>
+          <!-- Subtle gold sparkles -->
+          <path d="M240 315 L248 315 M244 311 L244 319" stroke="#f4c655" stroke-width="2" />
+          <path d="M845 352 L855 352 M850 347 L850 357" stroke="#f4c655" stroke-width="2" />
+          <path d="M902 382 L910 382 M906 378 L906 386" stroke="#f4c655" stroke-width="1.8" />
+        </svg>
+
+        <div class="menu-top-row">
+          <div class="menu-bank-chip">PUZZELSTUKJES: 50</div>
+          <div class="menu-top-right">
+            <button type="button" id="preview-sound-btn" class="sketch-mini-btn sketch-mini-sound">GELUID: AAN</button>
+            <button type="button" class="sketch-mini-btn sketch-mini-reset">RESET PROGRESSIE</button>
+          </div>
+        </div>
+
+        <div class="menu-center-stack">
+          <div class="menu-hero">
+            <div class="menu-kicker" id="menu-kicker-text">SJAARSCOOKED</div>
+            <h2 id="menu-title-text">De SjaarsBar</h2>
+            <p class="menu-subtitle" id="menu-sub-text">Jij bent geïnstalleerd als Sjaars. Tap door terwijl je Groupie rent!</p>
+          </div>
+
+          <div class="menu-controls">
+            <div class="group-label">KIES JE DIENST</div>
+            <div class="levels-row">
+              <button type="button" class="lvl-btn is-active" data-lvl="0">1</button>
+              <button type="button" class="lvl-btn" data-lvl="1">2</button>
+              <button type="button" class="lvl-btn" data-lvl="2">3</button>
+              <button type="button" class="lvl-btn" data-lvl="3">4</button>
+              <button type="button" class="lvl-btn" data-lvl="4">5</button>
+              <button type="button" class="lvl-btn" data-lvl="5">6</button>
+              <button type="button" class="lvl-btn" data-lvl="6">7</button>
+            </div>
+            <div class="level-desc">
+              <div class="level-desc-title" id="lvl-name">Pils &amp; praat</div>
+              <div class="level-desc-sub" id="lvl-sub">Rustig inkomen met de eerste tap</div>
+            </div>
+
+            <div class="group-label">KIES JE STAND</div>
+            <div class="choice-row">
+              <button type="button" class="choice-btn" id="menu-stand-groupie">GROUPIECOOKED</button>
+              <button type="button" class="choice-btn is-active" id="menu-stand-sjaars">SJAARSCOOKED</button>
+            </div>
+
+            <div class="group-label">KIES JE APPARAAT</div>
+            <div class="choice-row">
+              <button type="button" class="choice-btn is-active" data-dev="laptop">LAPTOP</button>
+              <button type="button" class="choice-btn" data-dev="phone">TELEFOON</button>
+            </div>
+
+            <div class="group-label" id="players-label">LAPTOP: AANTAL SPELERS</div>
+            <div class="choice-row" id="players-row">
+              <button type="button" class="choice-btn is-active" data-plr="1">1 SPELER</button>
+              <button type="button" class="choice-btn" data-plr="2">2 SPELERS</button>
+            </div>
+
+            <button type="button" id="preview-tut-btn" class="tutorial-btn">TUTORIAL: UIT</button>
+          </div>
+
+          <div class="menu-bottom-area" style="width: 100%;">
+            <div class="sketch-card">
+              <span class="card-kicker">SUGGESTIES &amp; CONTACT</span>
+              <div class="mock-input">Naam</div>
+              <div class="mock-input">Email</div>
+              <div class="mock-input" style="min-height: 26px;">Bericht...</div>
+              <div class="mock-send-btn">Verstuur</div>
+            </div>
+
+            <div class="menu-primary-actions">
+              <button type="button" class="primary-cta is-red">BAR INDELEN</button>
+              <button type="button" class="primary-cta is-brass">PUZZELWINKEL</button>
+              <button type="button" class="primary-cta is-subtle">UITLEG</button>
+            </div>
+
+            <div class="sketch-card is-gold-border">
+              <span class="card-kicker">'vo spel of tips?</span>
+              <p class="tikkie-copy">Vind jij dit spel ook zo 'vo, of heb je tips of verzoeken? Ondersteun en zet de suggesties erbij</p>
+              <div class="tikkie-cta">€0,89</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="menu-footer-line" id="menu-footer-text">SjaarsCooked · Een studentenkroeg op een drukke avond</div>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: IN-GAME PUB -->
+    <section id="block-pub" class="screen-block is-visible">
+      <div class="screen-label">
+        <strong>2. Kroeg-schets (tijdens het spelen)</strong>
+        <span>Vlaggetjes &amp; prikkabels · Donkere neon-rode HUD · Warme eiken kroegvloer</span>
+      </div>
+
+      <div class="pub-stage-shell">
+        <div class="pub-stage-crimson"></div>
+
+        <!-- Outer festive pennants + confetti -->
+        <svg class="pub-festive-svg" viewBox="0 0 1280 720" preserveAspectRatio="none" aria-hidden="true">
+          <!-- Left pennants -->
+          <path d="M0 64 Q160 12 310 0" fill="none" stroke="#8a6c4e" stroke-width="2" />
+          <polygon points="18,56 44,44 38,76" fill="#d92b24" />
+          <polygon points="56,40 84,30 76,62" fill="#f4c655" />
+          <polygon points="98,27 126,18 118,50" fill="#181413" stroke="#d6a64c" stroke-width="1" />
+          <polygon points="142,16 170,10 162,40" fill="#d92b24" />
+          <polygon points="186,8 214,3 206,32" fill="#f4c655" />
+          <!-- Center-top pennants -->
+          <path d="M370 0 Q550 56 760 0" fill="none" stroke="#8a6c4e" stroke-width="2" />
+          <polygon points="408,11 438,18 420,44" fill="#d92b24" />
+          <polygon points="452,21 482,25 466,52" fill="#181413" />
+          <polygon points="498,27 528,28 514,56" fill="#f4c655" />
+          <polygon points="544,28 574,26 560,55" fill="#d92b24" />
+          <polygon points="590,25 620,20 608,49" fill="#181413" />
+          <polygon points="636,17 666,10 656,39" fill="#f4c655" />
+          <!-- Right pennants -->
+          <path d="M980 0 Q1130 34 1280 86" fill="none" stroke="#8a6c4e" stroke-width="2" />
+          <polygon points="1030,10 1058,18 1042,42" fill="#f4c655" />
+          <polygon points="1074,22 1102,30 1084,54" fill="#d92b24" />
+          <polygon points="1118,34 1146,44 1126,68" fill="#181413" />
+          <polygon points="1164,50 1192,62 1170,84" fill="#d92b24" />
+          <!-- Glowing party bulbs along ceiling sides -->
+          <circle cx="1160" cy="48" r="5" fill="#ffdf9a" opacity="0.9" />
+          <circle cx="1202" cy="64" r="6" fill="#e84f3b" opacity="0.95" />
+          <circle cx="1238" cy="80" r="5" fill="#ffdf9a" opacity="0.9" />
+          <circle cx="48" cy="54" r="5" fill="#ffdf9a" opacity="0.9" />
+          <circle cx="94" cy="38" r="6" fill="#e84f3b" opacity="0.95" />
+        </svg>
+
+        <div class="pub-outer-top">
+          <div class="pub-outer-brand" id="pub-outer-brand">SJAARS<span>COOKED</span></div>
+          <div class="pub-outer-sub" id="pub-outer-sub">DE SJAARSBAR</div>
+        </div>
+
+        <div class="pub-canvas-frame">
+          <!-- Top HUD -->
+          <div class="pub-hud-bar">
+            <div class="hud-title-block">
+              <div class="hud-title-top" id="pub-hud-title">SJAARS - LEVEL 1 (1P) · PILS &amp; PRAAT</div>
+              <div class="hud-title-sub">PUZZEL 6 / 20 · SALDO: 50</div>
+            </div>
+            <div class="hud-cells">
+              <div class="hud-cell">DIENST 00:42</div>
+              <div class="hud-cell" id="pub-hud-hand">SJAARS: TRIPEL</div>
+              <div class="hud-cell" id="pub-hud-tray">GROUPIE BLAD: 2/12</div>
+              <div class="hud-cell is-mood">SFEER: GEZELLIG</div>
+              <div class="hud-cell is-btn">GELUID UIT</div>
+              <div class="hud-cell is-btn">II</div>
+            </div>
+          </div>
+
+          <!-- Pub Playfield -->
+          <div class="pub-room-wrap">
+            <div class="pub-back-wall"></div>
+            <div class="pub-wall-sign" id="pub-wall-sign">SJAARSBAR</div>
+
+            <div class="pub-puzzle-panel">
+              <div class="pub-puzzle-title" id="pub-puzzle-title">SJAARS PUZZEL</div>
+              <div class="pub-puzzle-grid" id="pub-puzzle-grid"></div>
+            </div>
+
+            <svg class="pub-room-svg" viewBox="0 0 980 480" preserveAspectRatio="none">
+              <!-- String lights along pub ceiling & walls -->
+              <path d="M12 18 Q180 44 350 18 Q510 46 690 18" fill="none" stroke="#36241b" stroke-width="2" />
+              <circle cx="48" cy="25" r="4" fill="#e84f3b" /><circle cx="110" cy="31" r="4" fill="#ffdf9a" />
+              <circle cx="172" cy="32" r="4" fill="#e84f3b" /><circle cx="240" cy="28" r="4" fill="#ffdf9a" />
+              <circle cx="305" cy="23" r="4" fill="#e84f3b" /><circle cx="400" cy="26" r="4" fill="#ffdf9a" />
+              <circle cx="470" cy="32" r="4" fill="#e84f3b" /><circle cx="545" cy="31" r="4" fill="#ffdf9a" />
+              <circle cx="620" cy="25" r="4" fill="#e84f3b" />
+              <!-- Side string lights -->
+              <circle cx="14" cy="96" r="4" fill="#ffdf9a" /><circle cx="14" cy="186" r="4" fill="#e84f3b" />
+              <circle cx="14" cy="286" r="4" fill="#ffdf9a" /><circle cx="14" cy="382" r="4" fill="#e84f3b" />
+              <circle cx="966" cy="150" r="4" fill="#e84f3b" /><circle cx="966" cy="250" r="4" fill="#ffdf9a" />
+              <circle cx="966" cy="350" r="4" fill="#e84f3b" /><circle cx="966" cy="435" r="4" fill="#ffdf9a" />
+
+              <!-- Afvalbak & Bierblad -->
+              <rect x="26" y="42" width="44" height="32" rx="4" fill="#5e4128" stroke="#d6a64c" stroke-width="1.2" />
+              <rect x="34" y="45" width="28" height="10" rx="2" fill="#3b5e46" />
+              <text x="48" y="88" text-anchor="middle" fill="#e6dccf" font-size="9" font-weight="700">AFVALBAK</text>
+
+              <rect x="462" y="40" width="52" height="32" rx="4" fill="#6f4c2f" stroke="#f4c655" stroke-width="1.2" />
+              <text x="488" y="86" text-anchor="middle" fill="#e6dccf" font-size="9" font-weight="700">BIERBLAD</text>
+
+              <!-- Posters on walls -->
+              <rect x="22" y="128" width="46" height="58" rx="3" fill="#2c3e32" stroke="#b68a4c" stroke-width="2" />
+              <circle cx="45" cy="146" r="7" fill="#f4c655" />
+              <path d="M35 166 L55 166 L45 150 Z" fill="#d92b24" />
+              <text x="45" y="180" text-anchor="middle" fill="#f7eedc" font-size="7" font-weight="700">PRIJS</text>
+
+              <rect x="912" y="128" width="46" height="58" rx="3" fill="#2c3e32" stroke="#b68a4c" stroke-width="2" />
+              <circle cx="935" cy="146" r="7" fill="#f4c655" />
+              <path d="M925 166 L945 166 L935 150 Z" fill="#d92b24" />
+              <text x="935" y="180" text-anchor="middle" fill="#f7eedc" font-size="7" font-weight="700">LIVE</text>
+
+              <!-- Door IN -->
+              <rect x="942" y="218" width="28" height="72" rx="3" fill="#182a20" stroke="#d6a64c" stroke-width="2" />
+              <text x="956" y="212" text-anchor="middle" fill="#f4c655" font-size="9" font-weight="800">IN</text>
+
+              <!-- U-Bar Counter -->
+              <path d="M368 48 L412 48 L412 162 L572 162 L572 48 L616 48 L616 202 L368 202 Z"
+                    fill="#8c633b" stroke="#c89a5b" stroke-width="2" />
+              <!-- Stations on bar -->
+              <rect x="444" y="168" width="38" height="24" rx="4" fill="#6b4b2b" stroke="#f4c655" stroke-width="1" />
+              <rect x="459" y="162" width="8" height="12" fill="#d8e0e6" />
+              <rect x="506" y="168" width="38" height="24" rx="4" fill="#6b4b2b" stroke="#f4c655" stroke-width="1" />
+              <rect x="520" y="164" width="10" height="14" fill="none" stroke="#fff7e2" stroke-width="1.5" />
+              <!-- Bar glow spot for player/groupie -->
+              <circle cx="594" cy="90" r="24" fill="rgba(244, 198, 85, 0.14)" stroke="#f4c655" stroke-width="1.5" />
+              <rect x="468" y="214" width="48" height="16" rx="4" fill="#4f2018" stroke="#c89a5b" stroke-width="1" />
+
+              <!-- Sjaars behind/next to bar -->
+              <g transform="translate(652, 92)">
+                <ellipse cx="0" cy="24" rx="14" ry="5" fill="rgba(0,0,0,0.4)" />
+                <rect x="-12" y="-4" width="24" height="24" rx="5" fill="#19191a" />
+                <rect x="-12" y="2" width="24" height="8" fill="#d92b24" />
+                <circle cx="0" cy="-14" r="11" fill="#e5baa0" />
+                <path d="M-11 -16 Q0 -28 11 -16 Z" fill="#2e211b" />
+              </g>
+
+              <!-- AI Groupie in hall with missing Tripel speech bubble -->
+              <g transform="translate(302, 198)">
+                <ellipse cx="0" cy="24" rx="14" ry="5" fill="rgba(0,0,0,0.4)" />
+                <rect x="-12" y="-4" width="24" height="24" rx="5" fill="#19191a" />
+                <rect x="-12" y="2" width="24" height="8" fill="#d92b24" />
+                <circle cx="0" cy="-14" r="11" fill="#e5baa0" />
+                <path d="M-11 -16 Q0 -28 11 -16 Z" fill="#2b1e19" />
+                <!-- Heart/Pub Tray with 1 Pils -->
+                <ellipse cx="0" cy="4" rx="18" ry="11" fill="#a8231d" stroke="#f7eedc" stroke-width="1.5" />
+                <rect x="-5" y="-4" width="7" height="10" rx="1.5" fill="#f2bd3d" stroke="#fff" stroke-width="0.8" />
+                <!-- Groupie badge -->
+                <rect x="-24" y="-42" width="48" height="13" rx="3" fill="#8a221d" />
+                <text x="0" y="-33" text-anchor="middle" fill="#fff0d4" font-size="8" font-weight="800">GROUPIE</text>
+                <!-- Speech request bubble -->
+                <rect x="-78" y="-66" width="156" height="18" rx="4" fill="#fff1d2" stroke="#d6a64c" stroke-width="1" />
+                <text x="0" y="-54" text-anchor="middle" fill="#223026" font-size="8.5" font-weight="800">Mag ik nog een Tripel voor Lid 2?</text>
+              </g>
+
+              <!-- Leden + Pub Tables -->
+              <g transform="translate(150, 310)">
+                <circle cx="48" cy="-12" r="18" fill="#855b36" stroke="#c89a5b" stroke-width="1.5" />
+                <rect x="44" y="-22" width="8" height="12" rx="1.5" fill="#f2bd3d" stroke="#fff7e2" stroke-width="1" />
+                <rect x="-11" y="-2" width="22" height="22" rx="4" fill="#18181a" />
+                <rect x="-11" y="3" width="22" height="7" fill="#d92b24" />
+                <circle cx="0" cy="-12" r="10" fill="#e2b59b" />
+                <rect x="-18" y="-34" width="36" height="12" rx="3" fill="#14100f" stroke="#d6a64c" stroke-width="0.8" />
+                <text x="0" y="-25" text-anchor="middle" fill="#f7eedc" font-size="8" font-weight="700">LID 1</text>
+              </g>
+
+              <g transform="translate(262, 272)">
+                <rect x="-16" y="-44" width="32" height="18" rx="6" fill="#fff3dd" />
+                <text x="0" y="-32" text-anchor="middle" fill="#1b1716" font-size="11" font-weight="900">...</text>
+                <rect x="-11" y="-2" width="22" height="22" rx="4" fill="#18181a" />
+                <rect x="-11" y="3" width="22" height="7" fill="#d92b24" />
+                <circle cx="0" cy="-12" r="10" fill="#e2b59b" />
+                <text x="0" y="-24" text-anchor="middle" fill="#f7eedc" font-size="8" font-weight="700">LID 2</text>
+              </g>
+
+              <g transform="translate(495, 344)">
+                <circle cx="95" cy="-22" r="18" fill="#855b36" stroke="#c89a5b" stroke-width="1.5" />
+                <rect x="91" y="-32" width="8" height="12" rx="1.5" fill="#f2bd3d" stroke="#fff7e2" stroke-width="1" />
+                <rect x="-11" y="-2" width="22" height="22" rx="4" fill="#18181a" />
+                <rect x="-11" y="3" width="22" height="7" fill="#d92b24" />
+                <circle cx="0" cy="-12" r="10" fill="#e2b59b" />
+                <text x="0" y="-25" text-anchor="middle" fill="#f7eedc" font-size="8" font-weight="700">LID 4</text>
+              </g>
+
+              <g transform="translate(765, 294)">
+                <rect x="-11" y="-2" width="22" height="22" rx="4" fill="#18181a" />
+                <rect x="-11" y="3" width="22" height="7" fill="#d92b24" />
+                <circle cx="0" cy="-12" r="10" fill="#e2b59b" />
+                <text x="0" y="-25" text-anchor="middle" fill="#f7eedc" font-size="8" font-weight="700">LID 6</text>
+              </g>
+
+              <!-- Telephone table -->
+              <g transform="translate(835, 355)">
+                <ellipse cx="0" cy="14" rx="22" ry="12" fill="#855b36" stroke="#c89a5b" stroke-width="1.5" />
+                <rect x="-9" y="-2" width="18" height="11" rx="2" fill="#18181a" stroke="#d6a64c" stroke-width="1" />
+                <path d="M-11 -4 Q0 -11 11 -4" fill="none" stroke="#18181a" stroke-width="4" stroke-linecap="round" />
+                <text x="0" y="38" text-anchor="middle" fill="#f4c655" font-size="8.5" font-weight="800">TELEFOON</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="pub-bottom-bars">
+            <div class="pub-feedback-pill" id="pub-feedback-text">Jij bent Sjaars! Tap en bak achter de bar en zet alles klaar voor je automatische Groupie.</div>
+            <div class="pub-prompt-bar">SPATIE · BARPLEK LEEG</div>
+          </div>
+        </div>
+
+        <div class="pub-caption-line">
+          1 speler: WASD/pijltjes + spatie <span>·</span> 2 spelers: WASD + spatie / pijltjes + Enter <span>·</span> Esc pauze
+        </div>
+      </div>
+    </section>
+
+    <!-- Color Palette Summary -->
+    <section class="palette-card" aria-label="Kleurenpalet voorstel">
+      <div class="swatches">
+        <div class="swatch">
+          <div class="swatch-box" style="background: #0d0b0a;"></div>
+          <div class="swatch-meta"><strong>Obsidiaan</strong><span>#0D0B0A</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-box" style="background: #8e1916;"></div>
+          <div class="swatch-meta"><strong>Kroeg Crimson</strong><span>#8E1916</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-box" style="background: #e84f3b;"></div>
+          <div class="swatch-meta"><strong>Neon Glow</strong><span>#E84F3B</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-box" style="background: #d6a64c;"></div>
+          <div class="swatch-meta"><strong>Warm Messing</strong><span>#D6A64C</span></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-box" style="background: #6c4d32;"></div>
+          <div class="swatch-meta"><strong>Eiken Kroegvloer</strong><span>#6C4D32</span></div>
+        </div>
+      </div>
+      <span style="font-size: 12px; color: var(--muted);">Dit is alleen een voorproefje — laat weten wat je mooi vindt of wilt aanpassen!</span>
+    </section>
+  </main>
+
+  <script>
+    const levels = [
+      { name: "Pils & praat", sub: "Rustig inkomen met de eerste tap" },
+      { name: "Blond schuim", sub: "Twee taps en twee soorten glazen" },
+      { name: "Speciaalbieravond", sub: "Alleen speciaalbier op een drukke borrel" },
+      { name: "Happy Hour", sub: "Alleen hele ronden pils — pak dat bierblad!" },
+      { name: "Bittergarnituur & bier", sub: "De frituur gaat aan naast het tappen" },
+      { name: "Vrijmibo met frituur", sub: "Volle kroeg met bier, Stroh en snacks" },
+      { name: "Sluitingstijd", sub: "Alles tegelijk op de drukste avond" }
+    ];
+
+    // Fill puzzle grid in preview
+    const puzzleGrid = document.getElementById("pub-puzzle-grid");
+    for (let i = 0; i < 20; i += 1) {
+      const cell = document.createElement("div");
+      cell.className = "puzzle-slot" + (i < 6 ? (i % 2 === 0 ? " is-filled-black" : " is-filled-red") : "");
+      puzzleGrid.appendChild(cell);
+    }
+
+    // View switcher
+    document.querySelectorAll("[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-view]").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        const v = btn.dataset.view;
+        document.getElementById("block-menu").classList.toggle("is-visible", v === "both" || v === "menu");
+        document.getElementById("block-pub").classList.toggle("is-visible", v === "both" || v === "pub");
+      });
+    });
+
+    // Role switcher
+    function setPreviewRole(role) {
+      document.body.dataset.previewRole = role;
+      const isSjaars = role === "sjaars";
+      document.querySelectorAll("[data-role]").forEach((b) => b.classList.toggle("is-active", b.dataset.role === role));
+      document.getElementById("menu-stand-sjaars").classList.toggle("is-active", isSjaars);
+      document.getElementById("menu-stand-groupie").classList.toggle("is-active", !isSjaars);
+      document.getElementById("menu-kicker-text").textContent = isSjaars ? "SJAARSCOOKED" : "GROUPIEBAR";
+      document.getElementById("menu-title-text").textContent = isSjaars ? "De SjaarsBar" : "De GroupieBar";
+      document.getElementById("menu-sub-text").textContent = isSjaars
+        ? "Jij bent geïnstalleerd als Sjaars. Tap door terwijl je Groupie rent!"
+        : "Jij tapt. Jij bakt. Jij redt de avond.";
+      document.getElementById("menu-footer-text").textContent = isSjaars
+        ? "SjaarsCooked · Een studentenkroeg op een drukke avond"
+        : "Een studentenkroeg op een drukke avond";
+      document.getElementById("pub-outer-brand").innerHTML = isSjaars ? "SJAARS<span>COOKED</span>" : "GROUPIE<span>COOKED</span>";
+      document.getElementById("pub-outer-sub").textContent = isSjaars ? "DE SJAARSBAR" : "DE GROUPIEBAR";
+      document.getElementById("pub-hud-title").textContent = isSjaars ? "SJAARS - LEVEL 1 (1P) · PILS & PRAAT" : "LEVEL 1 (1P) · PILS & PRAAT";
+      document.getElementById("pub-hud-hand").textContent = isSjaars ? "SJAARS: TRIPEL" : "HAND: TRIPEL";
+      document.getElementById("pub-hud-tray").textContent = isSjaars ? "GROUPIE BLAD: 2/12" : "BLAD: 2/12";
+      document.getElementById("pub-wall-sign").textContent = isSjaars ? "SJAARSBAR" : "GROUPIEBAR";
+      document.getElementById("pub-puzzle-title").textContent = isSjaars ? "SJAARS PUZZEL" : "GROUPIE PUZZEL";
+      document.getElementById("pub-feedback-text").textContent = isSjaars
+        ? "Jij bent Sjaars! Tap en bak achter de bar en zet alles klaar voor je automatische Groupie."
+        : "Pak een bierblad, tap bier en help de wachtende Leden op tijd.";
+    }
+    document.querySelectorAll("[data-role]").forEach((btn) => btn.addEventListener("click", () => setPreviewRole(btn.dataset.role)));
+    document.getElementById("menu-stand-sjaars").addEventListener("click", () => setPreviewRole("sjaars"));
+    document.getElementById("menu-stand-groupie").addEventListener("click", () => setPreviewRole("groupie"));
+
+    // Interactive menu buttons
+    document.querySelectorAll("[data-lvl]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-lvl]").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        const entry = levels[Number(btn.dataset.lvl)];
+        document.getElementById("lvl-name").textContent = entry.name;
+        document.getElementById("lvl-sub").textContent = entry.sub;
+      });
+    });
+
+    document.querySelectorAll("[data-dev]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-dev]").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        const isLaptop = btn.dataset.dev === "laptop";
+        document.getElementById("players-label").style.visibility = isLaptop ? "visible" : "hidden";
+        document.getElementById("players-row").style.visibility = isLaptop ? "visible" : "hidden";
+      });
+    });
+
+    document.querySelectorAll("[data-plr]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-plr]").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+      });
+    });
+
+    const soundBtn = document.getElementById("preview-sound-btn");
+    soundBtn.addEventListener("click", () => {
+      soundBtn.textContent = soundBtn.textContent.includes("AAN") ? "GELUID: UIT" : "GELUID: AAN";
+    });
+
+    const tutBtn = document.getElementById("preview-tut-btn");
+    tutBtn.addEventListener("click", () => {
+      tutBtn.classList.toggle("is-on");
+      tutBtn.textContent = tutBtn.classList.contains("is-on") ? "TUTORIAL: AAN" : "TUTORIAL: UIT";
+    });
+  </script>
+</body>
+</html>

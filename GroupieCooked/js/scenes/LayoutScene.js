@@ -20,6 +20,9 @@ const ACCESS_SIDE_VECTORS = {
 const UI_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 const TEXT_RES = typeof window !== "undefined" ? Math.min(Math.max(window.devicePixelRatio || 2, 2), 3) : 2;
 
+const BAR_ATTACHED_TYPES = new Set(["tap", "glass", "bottle", "tray", "bin", "phone"]);
+const ON_COUNTER_STATION_TYPES = new Set(["tap", "glass", "bottle", "tray", "snacks", "fryer", "plate", "phone", "bin"]);
+
 export class LayoutScene extends Phaser.Scene {
   constructor() {
     super("layout");
@@ -45,23 +48,25 @@ export class LayoutScene extends Phaser.Scene {
       this.scale.setGameSize(1120, 720);
     }
     this.scale.refresh();
-    this.add.rectangle(560, 360, 1120, 720, 0x18251f);
+    this.add.rectangle(560, 360, 1120, 720, 0x0e0c0b);
     this.input.dragDistanceThreshold = 5;
     this.input.dragTimeThreshold = 0;
     this.drawGrid();
     this.add.text(28, 18, `BAR INDELEN  /  LEVEL ${this.levelIndex + 1}: ${this.level.title.toUpperCase()}`, {
       fontFamily: UI_FONT, fontSize: "16px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1.5, resolution: TEXT_RES
     });
-    this.add.text(28, 45, "Sleep barvakken, werkplekken, telefoon en tafels vrij naar elke tegel. Alle stations mogen ook op de bar staan.", {
+    this.add.text(28, 45, "Sleep bardelen (incl. tap, glas, bierblad, afvalbak & telefoon), snacks en tafels vrij naar elke tegel.", {
       fontFamily: UI_FONT, fontSize: "12px", color: "#f7eedc", resolution: TEXT_RES
     });
     this.add.text(28, 65, this.isSjaars
       ? "Selecteer tap/glas/fles voor R / DRAAI PIJL · Sleep ook GROUPIE PLEK naar waar je Groupie moet wachten."
       : "Selecteer tap/glas/fles en draai de gele pakpijl met R of DRAAI PIJL.", {
-      fontFamily: UI_FONT, fontSize: "11px", color: "#b7c1ad", resolution: TEXT_RES
+      fontFamily: UI_FONT, fontSize: "11px", color: "#c7baad", resolution: TEXT_RES
     });
 
     this.validationOverlay = this.add.graphics().setDepth(500);
+    this.selectionOverlay = this.add.graphics().setDepth(505);
+    this.dragPreviewOverlay = this.add.graphics().setDepth(495);
     this.status = this.add.text(28, 646, "", {
       fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#f4c655", resolution: TEXT_RES
     });
@@ -71,13 +76,13 @@ export class LayoutScene extends Phaser.Scene {
 
     this.drawPieces();
     const devReturn = isDevReturnActive();
-    this.addButton(516, 622, 126, "DRAAI PIJL", () => this.rotateSelectedAccess(), 0x405444);
+    this.addButton(516, 622, 126, "DRAAI PIJL", () => this.rotateSelectedAccess(), 0x241715);
     this.addButton(682, 622, 182, "STANDAARD HERSTELLEN", () => {
       soundEffects.playPop();
       this.layout = createDefaultLayout(this.level);
       this.drawPieces();
       this.status.setText("Standaardindeling hersteld.");
-    }, 0x405444);
+    }, 0x241715);
     this.addButton(866, 622, devReturn ? 162 : 130, devReturn ? "TERUG NAAR DEV" : "TERUG", () => {
       soundEffects.playPop();
       if (devReturn) {
@@ -85,19 +90,19 @@ export class LayoutScene extends Phaser.Scene {
       } else {
         this.scene.start("menu", { role: this.role });
       }
-    }, 0x405444);
-    this.addButton(1000, 676, 190, "OPSLAAN & SPELEN", () => this.saveAndPlay(), 0xe84f3b);
+    }, 0x241715);
+    this.addButton(1000, 676, 190, "OPSLAAN & SPELEN", () => this.saveAndPlay(), 0x8e1916);
     this.input.keyboard.on("keydown-R", () => this.rotateSelectedAccess());
   }
 
   drawGrid() {
     const g = this.add.graphics();
-    g.fillStyle(0x26392e);
+    g.fillStyle(0x1b1311);
     g.fillRect(112, 109, GRID.columns * GRID.tileWidth, GRID.rows * GRID.tileHeight);
     for (let row = 0; row < GRID.rows; row += 1) {
       for (let col = 0; col < GRID.columns; col += 1) {
         const { x, y } = this.project(col, row);
-        const tone = (col + row) % 2 ? 0x624a35 : 0x6a5139;
+        const tone = (col + row) % 2 ? 0x5c4129 : 0x715236;
         this.drawDiamond(g, x, y, tone);
       }
     }
@@ -138,13 +143,40 @@ export class LayoutScene extends Phaser.Scene {
     if (this.selectedItem && !this.layout.stations.includes(this.selectedItem)) this.selectedItem = null;
     this.pieces?.forEach((piece) => piece.container.destroy());
     this.pieces = [];
-    this.layout.counters.forEach((item, index) => this.addPiece("counter", item, index));
-    this.layout.stations.forEach((item, index) => this.addPiece("station", item, index));
+
+    const pairedStations = new Set();
+    this.layout.counters.forEach((counter, index) => {
+      const attachedStation = this.layout.stations.find((station) =>
+        BAR_ATTACHED_TYPES.has(station.type)
+        && station.col === counter.col
+        && station.row === counter.row
+      );
+      if (attachedStation) {
+        pairedStations.add(attachedStation);
+        this.addPiece("barUnit", counter, index, attachedStation);
+      } else {
+        this.addPiece("counter", counter, index);
+      }
+    });
+
+    this.layout.stations.forEach((item, index) => {
+      if (pairedStations.has(item)) return;
+      this.addPiece("station", item, index);
+    });
     this.layout.furniture.forEach((item, index) => this.addPiece("furniture", item, index));
     if (this.isSjaars && this.layout.groupieSpot) {
       this.addPiece("groupieSpot", this.layout.groupieSpot, 0);
     }
     this.refreshValidation();
+    this.updateSelectionOverlay();
+  }
+
+  updateSelectionOverlay() {
+    this.selectionOverlay?.clear();
+    if (!this.selectedItem || !this.layout.stations.includes(this.selectedItem)) return;
+    const { x, y } = this.project(this.selectedItem.col, this.selectedItem.row);
+    this.selectionOverlay.lineStyle(2.5, 0xf4c655, 0.95);
+    this.selectionOverlay.strokeRoundedRect(x - 32, y - 25, 64, 50, 6);
   }
 
   refreshValidation() {
@@ -163,11 +195,64 @@ export class LayoutScene extends Phaser.Scene {
     this.warningText.setText(`LET OP: ${check.issues[0]}`).setColor("#ff8b79");
   }
 
-  addPiece(kind, item, index) {
+  drawStationFixture(g, station) {
+    if (station.type === "glass") {
+      this.drawGlassIcon(g, station.productId);
+    } else if (station.type === "tap") {
+      g.fillStyle(PRODUCTS[station.productId].color);
+      g.fillRoundedRect(-5, -35, 10, 17, 3);
+      g.lineStyle(2, 0xd8c9a7, 1);
+      g.lineBetween(0, -35, 0, -43);
+      g.lineBetween(0, -43, 8, -43);
+      g.lineBetween(8, -43, 8, -37);
+    } else if (station.type === "bottle") {
+      g.fillStyle(0x956335);
+      g.fillRoundedRect(-7, -34, 14, 17, 3);
+      this.drawAccessArrow(g, station.accessSide ?? "north");
+    } else if (station.type === "tray") {
+      g.fillStyle(0x151517);
+      g.fillRoundedRect(-15, -28, 30, 18, 6);
+      g.lineStyle(2, 0xd90000, 1);
+      g.strokeRoundedRect(-15, -28, 30, 18, 6);
+    } else if (station.type === "snacks") {
+      g.fillStyle(0xd7b36a);
+      g.fillEllipse(0, -18, 24, 10);
+      g.fillStyle(0xba6138);
+      g.fillRoundedRect(-8, -24, 16, 7, 3);
+    } else if (station.type === "fryer") {
+      g.fillStyle(0x303a36);
+      g.fillRoundedRect(-16, -30, 32, 18, 4);
+      g.lineStyle(2, 0xd7a849, 1);
+      g.strokeRoundedRect(-12, -26, 24, 10, 3);
+    } else if (station.type === "plate") {
+      g.fillStyle(0xe6ded0);
+      g.fillEllipse(0, -18, 24, 8);
+      g.lineStyle(1, 0x8e8779, 1);
+      g.strokeEllipse(0, -18, 19, 6);
+    } else if (station.type === "phone") {
+      g.fillStyle(0x1b1f1e);
+      g.fillRoundedRect(-10, -27, 20, 12, 3);
+      g.fillStyle(0x2d3331);
+      g.fillRoundedRect(-12, -31, 24, 6, 3);
+      g.fillStyle(0xf4c655);
+      g.fillCircle(0, -21, 3.8);
+      g.fillStyle(0xe84f3b);
+      g.fillCircle(6, -24, 1.5);
+    } else {
+      g.fillStyle(0x3a2a23);
+      g.fillRoundedRect(-11, -30, 22, 18, 3);
+      g.lineStyle(2, 0xd6a64c, 1);
+      g.lineBetween(-8, -26, 8, -26);
+    }
+    if (station.type === "tap" || station.type === "glass") {
+      this.drawAccessArrow(g, station.accessSide ?? "north");
+    }
+  }
+
+  addPiece(kind, item, index, attachedStation = null) {
     const { x, y } = this.project(item.col, item.row);
-    const onCounter = kind === "station" && this.layout.counters.some((counter) =>
-      counter.col === item.col && counter.row === item.row
-    );
+    const onCounter = kind === "barUnit"
+      || (kind === "station" && this.layout.counters.some((counter) => counter.col === item.col && counter.row === item.row));
     const container = this.add.container(x, y).setDepth(kind === "groupieSpot" ? 12 : 20 + y + (onCounter ? 10 : 0));
     const g = this.add.graphics();
     if (kind === "groupieSpot") {
@@ -184,7 +269,7 @@ export class LayoutScene extends Phaser.Scene {
         backgroundColor: "#631917", padding: { x: 2, y: 1 }, resolution: TEXT_RES
       }).setOrigin(0.5);
       container.add(badge);
-    } else if (kind === "counter") {
+    } else if (kind === "counter" || kind === "barUnit") {
       const hasNeighbor = (col, row) => this.layout.counters.some((counter) =>
         counter.col === item.col + col && counter.row === item.row + row
       );
@@ -197,6 +282,14 @@ export class LayoutScene extends Phaser.Scene {
       g.fillStyle(0x805a39);
       g.fillRect(-23, -3, 3, 14);
       g.fillRect(20, -3, 3, 14);
+      if (attachedStation) {
+        this.drawStationFixture(g, attachedStation);
+        const badge = this.add.text(0, 17, attachedStation.name, {
+          fontFamily: UI_FONT, fontSize: "7px", fontStyle: "bold", color: "#fff2d6",
+          backgroundColor: "#241715", padding: { x: 2, y: 1 }, resolution: TEXT_RES
+        }).setOrigin(0.5);
+        container.add(badge);
+      }
     } else if (kind === "furniture") {
       g.fillStyle(0x493122);
       g.fillEllipse(0, 16, 30, 10);
@@ -228,92 +321,77 @@ export class LayoutScene extends Phaser.Scene {
           g.fillRoundedRect(-22, -14, 44, 6, 2);
         }
       }
-      if (item.type === "glass") {
-        this.drawGlassIcon(g, item.productId);
-      } else if (item.type === "tap") {
-        g.fillStyle(PRODUCTS[item.productId].color);
-        g.fillRoundedRect(-5, -35, 10, 17, 3);
-        g.lineStyle(2, 0xd8c9a7, 1);
-        g.lineBetween(0, -35, 0, -43);
-        g.lineBetween(0, -43, 8, -43);
-        g.lineBetween(8, -43, 8, -37);
-      } else if (item.type === "bottle") {
-        g.fillStyle(0x956335);
-        g.fillRoundedRect(-7, -34, 14, 17, 3);
-        this.drawAccessArrow(g, item.accessSide ?? "north");
-      } else if (item.type === "tray") {
-        g.fillStyle(0x151517);
-        g.fillRoundedRect(-15, -28, 30, 18, 6);
-        g.lineStyle(2, 0xd90000, 1);
-        g.strokeRoundedRect(-15, -28, 30, 18, 6);
-      } else if (item.type === "snacks") {
-        g.fillStyle(0xd7b36a);
-        g.fillEllipse(0, -18, 24, 10);
-        g.fillStyle(0xba6138);
-        g.fillRoundedRect(-8, -24, 16, 7, 3);
-      } else if (item.type === "fryer") {
-        g.fillStyle(0x303a36);
-        g.fillRoundedRect(-16, -30, 32, 18, 4);
-        g.lineStyle(2, 0xd7a849, 1);
-        g.strokeRoundedRect(-12, -26, 24, 10, 3);
-      } else if (item.type === "plate") {
-        g.fillStyle(0xe6ded0);
-        g.fillEllipse(0, -18, 24, 8);
-        g.lineStyle(1, 0x8e8779, 1);
-        g.strokeEllipse(0, -18, 19, 6);
-      } else if (item.type === "phone") {
-        g.fillStyle(0x1b1f1e);
-        g.fillRoundedRect(-10, -27, 20, 12, 3);
-        g.fillStyle(0x2d3331);
-        g.fillRoundedRect(-12, -31, 24, 6, 3);
-        g.fillStyle(0xf4c655);
-        g.fillCircle(0, -21, 3.8);
-        g.fillStyle(0xe84f3b);
-        g.fillCircle(6, -24, 1.5);
-      } else {
-        g.fillStyle(0x405a4b);
-        g.fillRoundedRect(-11, -30, 22, 18, 3);
-        g.lineStyle(2, 0xacc09d, 1);
-        g.lineBetween(-8, -26, 8, -26);
-      }
-      if (item.type === "tap" || item.type === "glass") {
-        this.drawAccessArrow(g, item.accessSide ?? "north");
-      }
+      this.drawStationFixture(g, item);
       const badge = this.add.text(0, 17, item.name, {
         fontFamily: UI_FONT, fontSize: "7px", fontStyle: "bold", color: "#fff2d6",
-        backgroundColor: "#203229", padding: { x: 2, y: 1 }, resolution: TEXT_RES
+        backgroundColor: "#241715", padding: { x: 2, y: 1 }, resolution: TEXT_RES
       }).setOrigin(0.5);
       container.add(badge);
     }
     container.addAt(g, 0);
-    container.setSize(kind === "counter" ? 64 : 60, kind === "counter" ? 50 : 44);
-    const piece = { kind, item, index, container };
-    const hitArea = kind === "counter"
-      ? new Phaser.Geom.Rectangle(-32, -25, 64, 50)
-      : new Phaser.Geom.Rectangle(-30, -22, 60, 44);
-    container.setInteractive(hitArea, Phaser.Geom.Rectangle.Contains);
+
+    // Phaser Containers have displayOrigin = (width/2, height/2), so hitArea (0, 0, w, h)
+    // aligns directly over the visual centered at local (0, 0).
+    const sizeW = kind === "counter" || kind === "barUnit" || kind === "station" ? 64 : 60;
+    const sizeH = kind === "groupieSpot" ? 48 : 50;
+    container.setSize(sizeW, sizeH);
+    const hitArea = (kind === "barUnit" || kind === "station")
+      ? new Phaser.Geom.Rectangle(0, -18, sizeW, sizeH + 18)
+      : new Phaser.Geom.Rectangle(0, 0, sizeW, sizeH);
+    const piece = { kind, item, index, container, attachedStation };
+    container.setInteractive({
+      hitArea,
+      hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+      useHandCursor: true
+    });
     this.input.setDraggable(container);
-    const pieceLabel = kind === "counter"
-      ? "barvak"
-      : kind === "furniture"
-        ? "tafel"
-        : kind === "groupieSpot"
-          ? "Groupie wachtplek"
-          : item.name;
+    const pieceLabel = kind === "barUnit"
+      ? `bardeel (${attachedStation.name})`
+      : kind === "counter"
+        ? "barvak"
+        : kind === "furniture"
+          ? "tafel"
+          : kind === "groupieSpot"
+            ? "Groupie wachtplek"
+            : item.name;
     container.on("dragstart", () => {
       this.dragging = piece;
+      this.selectionOverlay?.clear();
       this.status.setText(`Geselecteerd: ${pieceLabel} (${item.col + 1},${item.row + 1}).`);
     });
     container.on("pointerdown", () => {
-      if (kind !== "station" || !["tap", "glass", "bottle"].includes(item.type)) return;
-      this.selectedItem = item;
-      this.status.setText(`${item.name} geselecteerd. Draai de pakzijde met R of DRAAI PIJL.`);
+      const selectable = kind === "barUnit"
+        ? attachedStation
+        : kind === "station"
+          ? item
+          : null;
+      if (!selectable || !["tap", "glass", "bottle"].includes(selectable.type)) return;
+      this.selectedItem = selectable;
+      this.updateSelectionOverlay();
+      this.status.setText(`${selectable.name} geselecteerd. Draai de pakzijde met R of DRAAI PIJL.`);
     });
     container.on("drag", (_pointer, dragX, dragY) => {
       container.setPosition(dragX, dragY).setDepth(2000);
+      const targetPos = this.gridPosition(dragX, dragY);
+      const valid = (targetPos.col === item.col && targetPos.row === item.row)
+        || Boolean(this.getSwappableBarPiece(piece, targetPos))
+        || this.canPlace(piece, targetPos);
+      const snap = this.project(targetPos.col, targetPos.row);
+      this.dragPreviewOverlay.clear();
+      this.dragPreviewOverlay.fillStyle(valid ? 0xf4c655 : 0xff5a4a, 0.22);
+      this.dragPreviewOverlay.fillRoundedRect(snap.x - 31, snap.y - 24, 62, 48, 6);
+      this.dragPreviewOverlay.lineStyle(2, valid ? 0xf4c655 : 0xff5a4a, 0.9);
+      this.dragPreviewOverlay.strokeRoundedRect(snap.x - 31, snap.y - 24, 62, 48, 6);
     });
-    container.on("dragend", () => this.dropPiece(piece));
-    container.on("pointerover", () => this.status.setText(kind === "counter" ? "Barvak" : kind === "furniture" ? "Tafel" : kind === "groupieSpot" ? "Groupie wachtplek" : item.name));
+    container.on("dragend", () => {
+      this.dragPreviewOverlay.clear();
+      this.dropPiece(piece);
+    });
+    container.on("pointerover", () => {
+      if (!this.dragging) {
+        this.status.setText(kind === "barUnit" ? `${attachedStation.name} (bardeel)` : kind === "counter" ? "Barvak" : kind === "furniture" ? "Tafel" : kind === "groupieSpot" ? "Groupie wachtplek" : item.name);
+      }
+    });
     this.pieces.push(piece);
   }
 
@@ -356,26 +434,82 @@ export class LayoutScene extends Phaser.Scene {
     g.strokeRoundedRect(-7, -43, 14, 24, 3);
   }
 
+  getSwappableBarPiece(piece, position) {
+    if (piece.kind !== "barUnit" && piece.kind !== "counter") return null;
+    const { col, row } = position;
+    if (col < 0 || col >= GRID.columns || row < 0 || row >= GRID.rows) return null;
+    const sourceHasExtra = this.pieces.some((other) =>
+      other !== piece && other.item.col === piece.item.col && other.item.row === piece.item.row
+    );
+    if (sourceHasExtra) return null;
+    const atTarget = this.pieces.filter((other) =>
+      other !== piece && other.item.col === col && other.item.row === row
+    );
+    if (atTarget.length !== 1) return null;
+    const target = atTarget[0];
+    return (target.kind === "barUnit" || target.kind === "counter") ? target : null;
+  }
+
   dropPiece(piece) {
     this.dragging = null;
     const position = this.gridPosition(piece.container.x, piece.container.y);
+    if (position.col === piece.item.col && position.row === piece.item.row) {
+      const current = this.project(piece.item.col, piece.item.row);
+      const onCounter = piece.kind === "barUnit"
+        || (piece.kind === "station" && this.layout.counters.some((counter) => counter.col === piece.item.col && counter.row === piece.item.row));
+      piece.container.setPosition(current.x, current.y).setDepth(piece.kind === "groupieSpot" ? 12 : 20 + current.y + (onCounter ? 10 : 0));
+      this.updateSelectionOverlay();
+      return;
+    }
+
+    const swapTarget = this.getSwappableBarPiece(piece, position);
+    if (swapTarget) {
+      soundEffects.playPop();
+      const oldCol = piece.item.col;
+      const oldRow = piece.item.row;
+      piece.item.col = position.col;
+      piece.item.row = position.row;
+      if (piece.attachedStation) {
+        piece.attachedStation.col = position.col;
+        piece.attachedStation.row = position.row;
+      }
+      swapTarget.item.col = oldCol;
+      swapTarget.item.row = oldRow;
+      if (swapTarget.attachedStation) {
+        swapTarget.attachedStation.col = oldCol;
+        swapTarget.attachedStation.row = oldRow;
+      }
+      this.drawPieces();
+      this.status.setText("Bardelen gewisseld. Sla op om te spelen.");
+      return;
+    }
+
     if (!this.canPlace(piece, position)) {
       soundEffects.playError();
       const current = this.project(piece.item.col, piece.item.row);
-      const onCounter = piece.kind === "station" && this.layout.counters.some((counter) =>
-        counter.col === piece.item.col && counter.row === piece.item.row
-      );
+      const onCounter = piece.kind === "barUnit"
+        || (piece.kind === "station" && this.layout.counters.some((counter) => counter.col === piece.item.col && counter.row === piece.item.row));
       piece.container.setPosition(current.x, current.y).setDepth(piece.kind === "groupieSpot" ? 12 : 20 + current.y + (onCounter ? 10 : 0));
-      const conflict = this.pieces.find((other) => other.item !== piece.item
+      this.updateSelectionOverlay();
+      const conflict = this.pieces.find((other) => other !== piece
         && other.item.col === position.col && other.item.row === position.row);
+      const labelOf = (entry) => entry.kind === "groupieSpot"
+        ? "Groupie plek"
+        : entry.kind === "barUnit"
+          ? entry.attachedStation.name
+          : entry.kind;
       this.status.setText(conflict
-        ? `${piece.kind === "groupieSpot" ? "Groupie plek" : piece.kind} geblokkeerd door ${conflict.kind === "groupieSpot" ? "Groupie plek" : conflict.kind} (${position.col + 1},${position.row + 1}).`
+        ? `${labelOf(piece)} geblokkeerd door ${labelOf(conflict)} (${position.col + 1},${position.row + 1}).`
         : `Tegel ${position.col + 1},${position.row + 1} is niet beschikbaar.`);
       return;
     }
     soundEffects.playPop();
     piece.item.col = position.col;
     piece.item.row = position.row;
+    if (piece.attachedStation) {
+      piece.attachedStation.col = position.col;
+      piece.attachedStation.row = position.row;
+    }
     this.drawPieces();
     this.status.setText("Indeling aangepast. Sla op om te spelen.");
   }
@@ -384,12 +518,13 @@ export class LayoutScene extends Phaser.Scene {
     const { col, row } = position;
     if (col < 0 || col >= GRID.columns || row < 0 || row >= GRID.rows) return false;
     return !this.pieces.some((other) => {
-      if (other.item === piece.item || other.item.col !== col || other.item.row !== row) return false;
+      if (other === piece || other.item.col !== col || other.item.row !== row) return false;
+      if (piece.kind === "barUnit" || other.kind === "barUnit") return true;
       if (piece.kind === "groupieSpot" || other.kind === "groupieSpot") return true;
       const stationType = piece.kind === "station" ? piece.item.type : other.item.type;
       const isStationCounterPair = (piece.kind === "station" && other.kind === "counter")
         || (piece.kind === "counter" && other.kind === "station");
-      return !(isStationCounterPair && ["tap", "glass", "bottle", "tray", "snacks", "fryer", "plate", "phone"].includes(stationType));
+      return !(isStationCounterPair && ON_COUNTER_STATION_TYPES.has(stationType));
     });
   }
 

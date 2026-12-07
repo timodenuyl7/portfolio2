@@ -13,6 +13,9 @@ export function createDefaultLayout(level) {
   const tileCount = Math.min(GRID.columns - 2, level.drinks.length * 2 + 2);
   const startCol = Math.floor((GRID.columns - tileCount) / 2);
   const endCol = startCol + tileCount - 1;
+  const hasSnacks = Boolean(level.snacks?.length);
+  const backWidth = hasSnacks ? 6 : 4;
+  const backStart = Math.floor((GRID.columns - backWidth) / 2);
   const stations = [];
 
   level.drinks.forEach((productId, index) => {
@@ -24,28 +27,32 @@ export function createDefaultLayout(level) {
     );
   });
 
-  if (level.snacks?.length) {
+  if (hasSnacks) {
     stations.push(
-      { id: "snacks", name: "SNACKBAK", type: "snacks", col: startCol + 2, row: 0 },
-      { id: "fryer", name: "FRITUUR", type: "fryer", col: startCol + 3, row: 0 },
-      { id: "plate", name: "BROODJE/BORD", type: "plate", col: startCol + 4, row: 0 }
+      { id: "beer-tray", name: "BIERBLAD", type: "tray", col: backStart, row: 0 },
+      { id: "bin", name: "AFVALBAK", type: "bin", col: backStart + 1, row: 0 },
+      { id: "phone-table", name: "TELEFOON", type: "phone", col: backStart + 2, row: 0 },
+      { id: "snacks", name: "SNACKBAK", type: "snacks", col: backStart + 3, row: 0 },
+      { id: "fryer", name: "FRITUUR", type: "fryer", col: backStart + 4, row: 0 },
+      { id: "plate", name: "BROODJE/BORD", type: "plate", col: backStart + 5, row: 0 }
+    );
+  } else {
+    stations.push(
+      { id: "phone-table", name: "TELEFOON", type: "phone", col: backStart, row: 0 },
+      { id: "beer-tray", name: "BIERBLAD", type: "tray", col: backStart + 1, row: 0 },
+      { id: "bin", name: "AFVALBAK", type: "bin", col: backStart + 2, row: 0 }
     );
   }
 
-  stations.push(
-    { id: "beer-tray", name: "BIERBLAD", type: "tray", col: endCol, row: 1 },
-    { id: "bin", name: "AFVALBAK", type: "bin", col: 0, row: 0 },
-    { id: "phone-table", name: "TELEFOON", type: "phone", col: 12, row: 7 }
-  );
+  const counterMap = new Map();
+  const addCounter = (col, row) => counterMap.set(`${col},${row}`, { col, row });
+  Array.from({ length: backWidth }, (_, index) => addCounter(backStart + index, 0));
+  Array.from({ length: tileCount }, (_, index) => addCounter(startCol + index, 3));
+  addCounter(startCol, 2);
+  addCounter(endCol, 2);
 
   return {
-    counters: [
-      ...Array.from({ length: tileCount }, (_, index) => ({ col: startCol + index, row: 3 })),
-      { col: startCol, row: 1 },
-      { col: startCol, row: 2 },
-      { col: endCol, row: 1 },
-      { col: endCol, row: 2 }
-    ],
+    counters: [...counterMap.values()],
     stations,
     furniture: [
       { id: "table-1", col: 1, row: 6 },
@@ -282,7 +289,7 @@ function isValidLayout(layout, fallback) {
   const positionsAreValid = [...cellsByPosition.values()].every((items) =>
     items.length === 1 || (items.length === 2
       && items.some((item) => item.kind === "counter")
-      && items.some((item) => item.kind === "station" && ["tap", "glass", "bottle", "tray", "snacks", "fryer", "plate", "phone"].includes(item.type)))
+      && items.some((item) => item.kind === "station" && ["tap", "glass", "bottle", "tray", "snacks", "fryer", "plate", "phone", "bin"].includes(item.type)))
   );
   return stationsMatch && furnitureMatch && positionsAreValid;
 }

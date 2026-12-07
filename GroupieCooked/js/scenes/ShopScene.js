@@ -31,19 +31,21 @@ export class ShopScene extends Phaser.Scene {
     this.scale.refresh();
 
     const g = this.add.graphics();
-    g.fillGradientStyle(0x263c32, 0x263c32, 0x17241e, 0x17241e, 1);
+    g.fillGradientStyle(0x161110, 0x161110, 0x0d0b0a, 0x0d0b0a, 1);
     g.fillRect(0, 0, width, height);
+    g.fillStyle(0x7d1714, 0.25);
+    g.fillRect(0, 190, width, 340);
 
     this.add.text(width / 2, 52, "PUZZELWINKEL", {
       fontFamily: "Georgia, serif", fontSize: "42px", color: "#f7eedc", resolution: TEXT_RES
     }).setOrigin(0.5);
     this.add.text(width / 2, 92, "Besteed verdiende puzzelstukjes aan blijvende bar-upgrades", {
-      fontFamily: UI_FONT, fontSize: "14px", color: "#cbd4c4", resolution: TEXT_RES
+      fontFamily: UI_FONT, fontSize: "14px", color: "#c7baad", resolution: TEXT_RES
     }).setOrigin(0.5);
 
     this.balanceBadge = this.add.text(width / 2, 132, "", {
       fontFamily: UI_FONT, fontSize: "15px", fontStyle: "bold", color: "#f4c655",
-      backgroundColor: "#142019", padding: { x: 16, y: 7 }, resolution: TEXT_RES
+      backgroundColor: "#0e0c0b", padding: { x: 16, y: 7 }, resolution: TEXT_RES
     }).setOrigin(0.5);
 
     this.feedbackText = this.add.text(width / 2, 580, "", {
@@ -55,14 +57,14 @@ export class ShopScene extends Phaser.Scene {
 
     const backX = this.returnTo === "nextLevel" ? width / 2 - 140 : width / 2;
     const devReturn = isDevReturnActive();
-    this.addButton(backX, 646, devReturn ? 220 : 210, devReturn ? "TERUG NAAR DEV" : "TERUG NAAR MENU", 0x405444, () => {
+    this.addButton(backX, 646, devReturn ? 220 : 210, devReturn ? "TERUG NAAR DEV" : "TERUG NAAR MENU", 0x1f1614, () => {
       soundEffects.playPop();
       if (devReturn) window.location.href = "./dev.html";
       else this.scene.start("menu", { role: this.role });
     });
 
     if (this.returnTo === "nextLevel") {
-      this.addButton(width / 2 + 140, 646, 230, "VOLGEND LEVEL INDELEN", 0xe84f3b, () => {
+      this.addButton(width / 2 + 140, 646, 230, "VOLGEND LEVEL INDELEN", 0x8e1916, () => {
         soundEffects.playPop();
         this.scene.start("layout", {
           level: this.level,
@@ -91,15 +93,15 @@ export class ShopScene extends Phaser.Scene {
       const cost = maxed ? null : upgrade.costs[currentLevel];
       const affordable = !maxed && bank >= cost;
 
-      const card = this.add.rectangle(cx, cy, 450, 168, 0x203329)
-        .setStrokeStyle(2, maxed ? 0x7cb875 : affordable ? 0xf4c655 : 0x496052);
+      const card = this.add.rectangle(cx, cy, 450, 168, 0x161110)
+        .setStrokeStyle(2, maxed ? 0xd6a64c : affordable ? 0xe84f3b : 0x523c33);
       this.cardsGroup.add(card);
 
       this.cardsGroup.add(this.add.text(cx - 200, cy - 62, upgrade.name.toUpperCase(), {
         fontFamily: UI_FONT, fontSize: "16px", fontStyle: "bold", color: "#f7eedc", resolution: TEXT_RES
       }));
       this.cardsGroup.add(this.add.text(cx - 200, cy - 35, upgrade.description, {
-        fontFamily: UI_FONT, fontSize: "12px", color: "#c2ccb9", resolution: TEXT_RES
+        fontFamily: UI_FONT, fontSize: "12px", color: "#c7baad", resolution: TEXT_RES
       }));
 
       const currentLabel = `Nu: ${upgrade.formatValue(currentLevel)}`;
@@ -110,16 +112,16 @@ export class ShopScene extends Phaser.Scene {
 
       const dots = this.add.graphics();
       for (let i = 0; i < upgrade.maxLevel; i += 1) {
-        dots.fillStyle(i < currentLevel ? 0xd92b24 : 0x3b4d42, 1);
+        dots.fillStyle(i < currentLevel ? 0xd92b24 : 0x2a1f1c, 1);
         dots.fillRoundedRect(cx - 200 + i * 26, cy + 30, 20, 14, 4);
-        dots.lineStyle(1, 0xf4c655, 0.7);
+        dots.lineStyle(1, 0xd6a64c, 0.75);
         dots.strokeRoundedRect(cx - 200 + i * 26, cy + 30, 20, 14, 4);
       }
       this.cardsGroup.add(dots);
 
-      const btnColor = maxed ? 0x31463a : affordable ? 0xe84f3b : 0x3a4940;
+      const btnColor = maxed ? 0x261d19 : affordable ? 0x8e1916 : 0x241a18;
       const btn = this.add.rectangle(cx + 125, cy + 34, 166, 42, btnColor)
-        .setStrokeStyle(1, maxed ? 0x7cb875 : 0xffdf9a)
+        .setStrokeStyle(1.5, maxed ? 0xd6a64c : affordable ? 0xe84f3b : 0x5c473e)
         .setInteractive({ useHandCursor: !maxed });
       const btnText = this.add.text(cx + 125, cy + 34, maxed ? "MAX LEVEL" : `KOOP · ${cost} STUKS`, {
         fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold",

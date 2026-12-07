@@ -397,14 +397,14 @@ export class PubScene extends Phaser.Scene {
 
   drawPub() {
     const g = this.add.graphics();
-    g.fillStyle(0x151d1a);
+    g.fillStyle(0x0d0b0a);
     g.fillRect(0, 0, 1120, 720);
     this.drawStreet(g);
     for (let row = 0; row < GRID.rows; row += 1) {
       for (let col = 0; col < GRID.columns; col += 1) {
         const { x, y } = this.project(col, row);
-        const tone = (col + row) % 2 ? 0x624a35 : 0x6a5139;
-        this.drawDiamond(g, x, y, tone, 0x3d3024);
+        const tone = (col + row) % 2 ? 0x5c4028 : 0x704f34;
+        this.drawDiamond(g, x, y, tone, 0x3b281a);
       }
     }
     this.drawWallDecor(g);
@@ -413,15 +413,31 @@ export class PubScene extends Phaser.Scene {
   }
 
   drawStreet(g) {
-    g.fillStyle(0x242b26);
+    const bandColor = this.isSjaars ? 0x8f1a16 : 0x761714;
+    const bandTop = 175;
+    const bandHeight = 290;
+
+    // Crimson side wings matching outer backdrop
+    g.fillStyle(bandColor, 0.92);
+    g.fillRect(0, bandTop, 100, bandHeight);
+    g.fillRect(1020, bandTop, 100, bandHeight);
+    g.fillGradientStyle(0x0d0b0a, 0x0d0b0a, 0x0d0b0a, 0x0d0b0a, 0.9, 0.9, 0, 0);
+    g.fillRect(0, bandTop, 100, 34);
+    g.fillRect(1020, bandTop, 100, 34);
+    g.fillGradientStyle(0x0d0b0a, 0x0d0b0a, 0x0d0b0a, 0x0d0b0a, 0, 0, 0.9, 0.9);
+    g.fillRect(0, bandTop + bandHeight - 34, 100, 34);
+    g.fillRect(1020, bandTop + bandHeight - 34, 100, 34);
+
+    // Top & bottom dark street strips
+    g.fillStyle(0x141110);
     g.fillRect(0, 0, 1120, 76);
     g.fillRect(0, 604, 1120, 76);
-    g.fillStyle(0x505348);
+    g.fillStyle(0x2d2621);
     g.fillRect(0, 76, 1120, 20);
     g.fillRect(0, 584, 1120, 20);
     g.fillRect(82, 96, 30, 488);
     g.fillRect(1008, 96, 30, 488);
-    g.lineStyle(2, 0x8c8a6e, 0.65);
+    g.lineStyle(2, 0x8a6d4b, 0.55);
     g.lineBetween(0, 76, 1120, 76);
     g.lineBetween(0, 96, 1120, 96);
     g.lineBetween(0, 584, 1120, 584);
@@ -430,22 +446,22 @@ export class PubScene extends Phaser.Scene {
     g.lineBetween(112, 96, 112, 584);
     g.lineBetween(1008, 96, 1008, 584);
     g.lineBetween(1038, 96, 1038, 584);
-    g.fillStyle(0xd0b870, 0.38);
+    g.fillStyle(0xd6a64c, 0.3);
     for (let x = 70; x < 1120; x += 125) {
       g.fillRect(x, 38, 54, 2);
       g.fillRect(x, 640, 54, 2);
     }
     for (const x of [70, 1050]) {
-      g.fillStyle(0x777765);
+      g.fillStyle(0x6e5b49);
       g.fillRect(x - 2, 76, 4, 20);
       g.fillRect(x - 2, 584, 4, 20);
-      g.fillStyle(0xf4c655, 0.18);
-      g.fillCircle(x, 81, 19);
-      g.fillCircle(x, 589, 19);
-      g.fillStyle(0xd7bd75);
+      g.fillStyle(0xf4c655, 0.2);
+      g.fillCircle(x, 81, 20);
+      g.fillCircle(x, 589, 20);
+      g.fillStyle(0xffdf9a);
       g.fillCircle(x, 80, 4);
       g.fillCircle(x, 588, 4);
-      g.fillStyle(0x344c37);
+      g.fillStyle(0x2c221b);
       g.fillCircle(x - 20, 91, 8);
       g.fillCircle(x - 10, 87, 9);
       g.fillCircle(x, 92, 8);
@@ -453,14 +469,62 @@ export class PubScene extends Phaser.Scene {
       g.fillCircle(x + 25, 87, 9);
       g.fillCircle(x + 35, 92, 8);
     }
+
+    // Outer celebratory pennant garlands framing the top corners & eaves
+    this.drawPennantChain(g, 8, 54, 152, 86, 6);
+    this.drawPennantChain(g, 968, 86, 1112, 54, 6);
+  }
+
+  drawPennantChain(g, x1, y1, x2, y2, count) {
+    g.lineStyle(1.4, 0x3b2a22, 0.9);
+    g.lineBetween(x1, y1, x2, y2);
+    const palette = [0xe84f3b, 0x1a1412, 0xf4c655];
+    for (let i = 0; i < count; i += 1) {
+      const t0 = (i + 0.12) / count;
+      const t1 = (i + 0.88) / count;
+      const tm = (t0 + t1) / 2;
+      const ax = Phaser.Math.Linear(x1, x2, t0);
+      const ay = Phaser.Math.Linear(y1, y2, t0);
+      const bx = Phaser.Math.Linear(x1, x2, t1);
+      const by = Phaser.Math.Linear(y1, y2, t1);
+      const sag = Math.sin(tm * Math.PI) * 5;
+      const fill = palette[i % palette.length];
+      g.fillStyle(fill, 0.95);
+      g.fillTriangle(ax, ay + sag * 0.4, bx, by + sag * 0.4, (ax + bx) / 2, (ay + by) / 2 + 15 + sag);
+      g.lineStyle(1, 0xd6a64c, 0.35);
+      g.strokeTriangle(ax, ay + sag * 0.4, bx, by + sag * 0.4, (ax + bx) / 2, (ay + by) / 2 + 15 + sag);
+    }
+  }
+
+  drawStringLights(g, points, offsetX = 0, offsetY = 0) {
+    g.lineStyle(1.5, 0x1a120f, 0.92);
+    for (let i = 0; i < points.length - 1; i += 1) {
+      g.lineBetween(points[i].x, points[i].y, points[i + 1].x, points[i + 1].y);
+    }
+    points.forEach((pt, index) => {
+      const isWarm = index % 2 === 0;
+      const haloColor = isWarm ? 0xf4c655 : 0xe84f3b;
+      const bulbColor = isWarm ? 0xffe49e : 0xff705c;
+      const bx = pt.x + offsetX;
+      const by = pt.y + offsetY;
+      g.fillStyle(haloColor, 0.16);
+      g.fillCircle(bx, by, 12);
+      g.fillStyle(haloColor, 0.32);
+      g.fillCircle(bx, by, 6.5);
+      g.fillStyle(bulbColor, 0.98);
+      g.fillCircle(bx, by, 2.8);
+    });
   }
 
   drawWallDecor(g) {
-    g.fillStyle(0xf4c655, 0.045);
-    g.fillEllipse(560, 281, 540, 180);
-    g.fillStyle(0xe84f3b, 0.035);
-    g.fillEllipse(560, 398, 450, 160);
-    g.fillStyle(0x30251e);
+    // Warm bar spotlight + subtle crimson tavern floor glow
+    g.fillStyle(0xf4c655, 0.055);
+    g.fillEllipse(560, 281, 560, 195);
+    g.fillStyle(0xe84f3b, 0.04);
+    g.fillEllipse(560, 398, 470, 170);
+
+    // Rich mahogany pub outer walls
+    g.fillStyle(0x281b15);
     g.fillRect(100, 91, 920, 30);
     g.fillRect(100, 559, 920, 28);
     g.fillRect(100, 121, 18, 438);
@@ -468,37 +532,60 @@ export class PubScene extends Phaser.Scene {
     g.fillStyle(0x8b6744);
     g.fillRect(112, 116, 896, 6);
     g.fillRect(112, 558, 896, 6);
-    g.fillStyle(0xc2955a);
+    g.fillStyle(0xd6a64c);
     g.fillRect(112, 116, 896, 2);
     g.fillRect(112, 562, 896, 2);
-    g.fillStyle(0x17221c);
+
+    // Ceiling & perimeter festive lights
+    const topLights = [];
+    for (let x = 136; x <= 984; x += 40) {
+      const wave = Math.sin(((x - 136) / 160) * Math.PI) * 5;
+      topLights.push({ x, y: 121 + Math.abs(wave) });
+    }
+    this.drawStringLights(g, topLights, 0, 3);
+
+    const leftLights = [];
+    const rightLights = [];
+    for (let y = 148; y <= 536; y += 44) {
+      const sway = Math.sin(((y - 148) / 88) * Math.PI) * 4;
+      leftLights.push({ x: 118 + Math.abs(sway), y });
+      rightLights.push({ x: 1002 - Math.abs(sway), y });
+    }
+    this.drawStringLights(g, leftLights, 2, 0);
+    this.drawStringLights(g, rightLights, -2, 0);
+
+    // Neon-crimson framed pub sign
+    g.fillStyle(0xe84f3b, 0.16);
+    g.fillRoundedRect(198, 91, 200, 31, 6);
+    g.fillStyle(0x110c0b);
     g.fillRoundedRect(204, 95, 188, 23, 4);
-    g.lineStyle(2, 0xc2955a, 1);
+    g.lineStyle(2, 0xe84f3b, 0.95);
     g.strokeRoundedRect(204, 95, 188, 23, 4);
     this.add.text(298, 106, this.isSjaars ? "SJAARSBAR" : "GROUPIEBAR", {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "12px", fontStyle: "bold",
-      color: "#f4c655", letterSpacing: 2
+      color: "#fff2dc", letterSpacing: 2, resolution: TEXT_RES
     }).setOrigin(0.5);
+
     this.drawWallPoster(g, 132, 224, "PROOST!");
     this.drawWallPoster(g, 930, 193, "LIVE");
     g.fillStyle(0xd6ac60, 0.65);
     g.fillCircle(246, 145, 4);
     g.fillCircle(874, 145, 4);
-    g.fillStyle(0xf4c655, 0.12);
+    g.fillStyle(0xf4c655, 0.14);
     g.fillCircle(246, 145, 22);
     g.fillCircle(874, 145, 22);
   }
 
   drawWallPoster(g, x, y, title) {
-    g.fillStyle(0x2a211b);
+    g.fillStyle(0x211512);
     g.fillRoundedRect(x, y, 52, 64, 3);
-    g.fillStyle(0x966d42);
+    g.fillStyle(0xb58946);
     g.fillRoundedRect(x + 4, y + 4, 44, 56, 2);
-    g.fillStyle(0x344c3b);
+    g.fillStyle(0x3a1815);
     g.fillRoundedRect(x + 8, y + 8, 36, 48, 2);
-    g.fillStyle(0xf4c655, 0.9);
+    g.fillStyle(0xf4c655, 0.92);
     g.fillCircle(x + 26, y + 25, 8);
-    g.fillStyle(0xe84f3b, 0.9);
+    g.fillStyle(0xe84f3b, 0.95);
     g.fillTriangle(x + 18, y + 43, x + 34, y + 43, x + 26, y + 32);
     this.add.text(x + 26, y + 51, title, {
       fontFamily: "Trebuchet MS, sans-serif", fontSize: "6px", fontStyle: "bold",
@@ -531,9 +618,9 @@ export class PubScene extends Phaser.Scene {
     const point = this.project(ENTRY_SPOT.col, ENTRY_SPOT.row);
     const x = 1004;
     const y = point.y;
-    g.fillStyle(0x102018, 0.96);
+    g.fillStyle(0x160f0e, 0.96);
     g.fillRoundedRect(x - 15, y - 32, 30, 64, 4);
-    g.lineStyle(3, 0xc28b46, 1);
+    g.lineStyle(3, 0xd6a64c, 1);
     g.strokeRoundedRect(x - 15, y - 32, 30, 64, 4);
     g.fillStyle(0xf4c655);
     g.fillCircle(x + 8, y, 2.5);
@@ -587,7 +674,7 @@ export class PubScene extends Phaser.Scene {
     if (!item) return;
     const ratio = item.stale ? 0 : Phaser.Math.Clamp(1 - (item.age ?? 0) / this.spoilSeconds, 0, 1);
     const barColor = item.stale || ratio <= 0.25 ? 0xe84f3b : ratio <= 0.55 ? 0xf4c655 : 0x7cb875;
-    g.fillStyle(0x131d18, 0.92);
+    g.fillStyle(0x140e0d, 0.92);
     g.fillRoundedRect(x - 1, y - 1, width + 2, 5, 2);
     if (ratio > 0) {
       g.fillStyle(barColor, 1);
@@ -605,7 +692,7 @@ export class PubScene extends Phaser.Scene {
     const g = this.add.graphics().setDepth(stationDepth);
     if (!onCounter) {
       if (station.type === "phone") {
-        g.fillStyle(0x17231d, 0.35);
+        g.fillStyle(0x120c0a, 0.38);
         g.fillEllipse(x, y + 14, 44, 14);
         g.fillStyle(0x493122);
         g.fillEllipse(x, y + 8, 26, 9);
@@ -673,13 +760,13 @@ export class PubScene extends Phaser.Scene {
       g.fillStyle(0xe84f3b);
       g.fillCircle(x + 6, y - 24, 1.5);
     } else {
-      g.fillStyle(0x405a4b);
+      g.fillStyle(0x3a2a23);
       g.fillRoundedRect(x - 11, y - 27, 22, 18, 3);
-      g.lineStyle(2, 0xacc09d, 1);
+      g.lineStyle(2, 0xd6a64c, 1);
       g.lineBetween(x - 8, y - 24, x + 8, y - 24);
     }
     this.add.text(x, y + 23, station.name, {
-      fontFamily: "Trebuchet MS, sans-serif", fontSize: "8px", fontStyle: "bold", color: "#f5ebd6", backgroundColor: "#24372c", padding: { x: 3, y: 2 }
+      fontFamily: "Trebuchet MS, sans-serif", fontSize: "8px", fontStyle: "bold", color: "#fff2d6", backgroundColor: "#241715", padding: { x: 3, y: 2 }
     }).setOrigin(0.5).setDepth(stationDepth + 1);
     if (station.type === "tray") {
       this.trayStationPosition = { x, y: y - 18 };
@@ -828,7 +915,7 @@ export class PubScene extends Phaser.Scene {
     this.layout.furniture.forEach(({ col, row }, index) => {
       const { x, y } = this.project(col, row);
       const g = this.add.graphics().setDepth(500 + y + 16);
-      g.fillStyle(0x17231d, 0.35);
+      g.fillStyle(0x120c0a, 0.38);
       g.fillEllipse(x, y + 16, 55, 16);
       g.fillStyle(0x493122);
       g.fillEllipse(x, y + 9, 30, 10);
@@ -1670,7 +1757,7 @@ export class PubScene extends Phaser.Scene {
     const g = customer.iconBubble;
     g.clear();
     if (!customer.accepted) {
-      g.fillStyle(0x18251f, 0.22);
+      g.fillStyle(0x120c0a, 0.25);
       g.fillRoundedRect(-17, -12, 36, 29, 10);
       g.fillStyle(0xfff3d9, 1);
       g.fillRoundedRect(-19, -15, 36, 28, 10);
@@ -1687,7 +1774,7 @@ export class PubScene extends Phaser.Scene {
     }
     const items = customer.order.items;
     const width = items.length * 25 + 14;
-    g.fillStyle(0x18251f, 0.22);
+    g.fillStyle(0x120c0a, 0.25);
     g.fillRoundedRect(-width / 2 + 2, -12, width, 29, 10);
     g.fillStyle(0xfff3d9, 1);
     g.fillRoundedRect(-width / 2, -15, width, 28, 10);
@@ -1740,30 +1827,50 @@ export class PubScene extends Phaser.Scene {
     }
 
     const g = this.add.graphics().setDepth(1000);
-    g.fillStyle(0x1b2b23, 0.96);
-    g.fillRect(0, 0, 1120, 56);
-    g.lineStyle(2, 0xd5a64b, 0.85);
-    g.lineBetween(0, 55, 1120, 55);
-    this.hudLevel = this.add.text(18, 9, `${this.isSjaars ? "SJAARS · " : ""}LEVEL ${this.levelIndex + 1} (${this.playerCount}P)  ·  ${this.level.title.toUpperCase()}`, {
+    g.fillStyle(0x120d0c, 0.96);
+    g.fillRoundedRect(10, 4, 1100, 50, 9);
+    g.lineStyle(4, 0xe84f3b, 0.2);
+    g.strokeRoundedRect(10, 4, 1100, 50, 9);
+    g.lineStyle(1.8, 0xe84f3b, 0.92);
+    g.strokeRoundedRect(10, 4, 1100, 50, 9);
+
+    // Subtle HUD sub-pill frames matching the crimson-obsidian bar
+    g.fillStyle(0x1b1312, 0.92);
+    g.fillRoundedRect(382, 11, 118, 34, 6);
+    g.fillRoundedRect(510, 11, 146, 34, 6);
+    if (this.playerCount === 2 || this.isSjaars) {
+      g.fillRoundedRect(664, 11, 154, 34, 6);
+    }
+    g.fillRoundedRect(824, 11, 134, 34, 6);
+    g.lineStyle(1, 0xe84f3b, 0.55);
+    g.strokeRoundedRect(382, 11, 118, 34, 6);
+    g.strokeRoundedRect(510, 11, 146, 34, 6);
+    if (this.playerCount === 2 || this.isSjaars) {
+      g.strokeRoundedRect(664, 11, 154, 34, 6);
+    }
+    g.strokeRoundedRect(824, 11, 134, 34, 6);
+
+    this.hudLevel = this.add.text(24, 10, `${this.isSjaars ? "SJAARS · " : ""}LEVEL ${this.levelIndex + 1} (${this.playerCount}P)  ·  ${this.level.title.toUpperCase()}`, {
       fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#f5d477", letterSpacing: 0.8, resolution: TEXT_RES
     }).setDepth(1001);
-    this.hudPieces = this.add.text(18, 31, `PUZZEL  0 / ${this.level.goal}  ·  SALDO: ${getPuzzleBank()}`, {
-      fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#f7eedc", resolution: TEXT_RES
+    this.hudPieces = this.add.text(24, 31, `PUZZEL  0 / ${this.level.goal}  ·  SALDO: ${getPuzzleBank()}`, {
+      fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#fff5e4", resolution: TEXT_RES
     }).setDepth(1001);
-    this.hudClock = this.add.text(392, 18, "DIENST  00:00", {
-      fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#f7eedc", resolution: TEXT_RES
-    }).setDepth(1001);
-    this.hudHand = this.add.text(520, 18, "", {
-      fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#cbd2c3", resolution: TEXT_RES
-    }).setDepth(1001);
+    this.hudClock = this.add.text(441, 28, "DIENST  00:00", {
+      fontFamily: UI_FONT, fontSize: "11.5px", fontStyle: "bold", color: "#fff5e4", resolution: TEXT_RES
+    }).setOrigin(0.5).setDepth(1001);
+    this.hudHand = this.add.text(583, 28, "", {
+      fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#e6d8ca", resolution: TEXT_RES
+    }).setOrigin(0.5).setDepth(1001);
     this.hudHand2 = this.playerCount === 2 || this.isSjaars
-      ? this.add.text(670, 18, "", { fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#cbd2c3", resolution: TEXT_RES }).setDepth(1001)
+      ? this.add.text(741, 28, "", { fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#e6d8ca", resolution: TEXT_RES }).setOrigin(0.5).setDepth(1001)
       : null;
-    this.hudMood = this.add.text(830, 18, "SFEER: GEZELLIG", {
-      fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#b7d28c", resolution: TEXT_RES
-    }).setDepth(1001);
-    this.soundToggle = this.add.text(1042, 27, isSoundMuted() ? "GELUID UIT" : "GELUID AAN", {
-      fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#f7eedc", backgroundColor: "#304438", padding: { x: 7, y: 5 }, resolution: TEXT_RES
+    this.hudMood = this.add.text(891, 28, "SFEER: GEZELLIG", {
+      fontFamily: UI_FONT, fontSize: "10.5px", fontStyle: "bold", color: "#d7e6a3", resolution: TEXT_RES
+    }).setOrigin(0.5).setDepth(1001);
+
+    this.soundToggle = this.add.text(1050, 28, isSoundMuted() ? "GELUID UIT" : "GELUID AAN", {
+      fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#fff5e4", backgroundColor: "#261412", padding: { x: 8, y: 6 }, resolution: TEXT_RES
     }).setOrigin(1, 0.5).setDepth(1001).setInteractive({ useHandCursor: true });
     this.soundToggle.on("pointerdown", () => {
       const nextMuted = !isSoundMuted();
@@ -1771,8 +1878,8 @@ export class PubScene extends Phaser.Scene {
       this.soundToggle.setText(nextMuted ? "GELUID UIT" : "GELUID AAN");
       if (!nextMuted) soundEffects.playPop();
     });
-    this.pauseButton = this.add.text(1102, 27, "II", {
-      fontFamily: UI_FONT, fontSize: "15px", fontStyle: "bold", color: "#f4c655", backgroundColor: "#304438", padding: { x: 9, y: 4 }, resolution: TEXT_RES
+    this.pauseButton = this.add.text(1098, 28, "II", {
+      fontFamily: UI_FONT, fontSize: "14px", fontStyle: "bold", color: "#f4c655", backgroundColor: "#261412", padding: { x: 10, y: 5 }, resolution: TEXT_RES
     }).setOrigin(1, 0.5).setDepth(1001).setInteractive({ useHandCursor: true });
     this.pauseButton.on("pointerdown", () => this.togglePause());
 
@@ -1784,15 +1891,17 @@ export class PubScene extends Phaser.Scene {
     this.puzzleTitle = this.add.text(1010, 72, this.isSjaars ? "SJAARS PUZZEL" : "GROUPIE PUZZEL", {
       fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1, resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1002);
+    this.promptBoxGraphic = this.add.graphics().setDepth(1000);
     this.prompt = this.add.text(560, 678, "", {
       fontFamily: UI_FONT, fontSize: this.playerCount === 2 ? "12px" : "14px",
-      fontStyle: "bold", color: "#fff6dc", backgroundColor: "#21352a", padding: { x: 14, y: 8 }, resolution: TEXT_RES
+      fontStyle: "bold", color: "#fff6dc", backgroundColor: "#160f0e", padding: { x: 14, y: 8 }, resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1001);
+    this.feedbackBoxGraphic = this.add.graphics().setDepth(1000);
     this.feedbackText = this.add.text(560, 634, "", {
-      fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#f5d477", backgroundColor: "#203229", padding: { x: 10, y: 6 }, resolution: TEXT_RES
+      fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#f5d477", backgroundColor: "#160f0e", padding: { x: 12, y: 6 }, resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1001).setVisible(false);
-    this.tutorialPanel = this.add.rectangle(560, 592, 540, 44, 0x1b2b23, 0.96)
-      .setStrokeStyle(1, 0xf4c655).setDepth(1004).setVisible(this.tutorialActive);
+    this.tutorialPanel = this.add.rectangle(560, 592, 540, 44, 0x160f0e, 0.96)
+      .setStrokeStyle(1.5, 0xe84f3b).setDepth(1004).setVisible(this.tutorialActive);
     this.tutorialText = this.add.text(530, 592, "", {
       fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#fff0d4", align: "center",
       wordWrap: { width: 450 }, resolution: TEXT_RES
@@ -1805,6 +1914,20 @@ export class PubScene extends Phaser.Scene {
     if (this.tutorialActive) this.setTutorialStep(0);
   }
 
+  syncFloatingBannerFrame(graphic, textObj, borderColor = 0xe84f3b) {
+    if (!graphic) return;
+    graphic.clear();
+    if (!textObj || !textObj.visible || !textObj.text) return;
+    const b = textObj.getBounds();
+    if (b.width <= 0 || b.height <= 0) return;
+    graphic.fillStyle(borderColor, 0.16);
+    graphic.fillRoundedRect(b.x - 4, b.y - 4, b.width + 8, b.height + 8, 9);
+    graphic.fillStyle(0x160f0e, 0.96);
+    graphic.fillRoundedRect(b.x - 1, b.y - 1, b.width + 2, b.height + 2, 7);
+    graphic.lineStyle(1.5, borderColor, 0.92);
+    graphic.strokeRoundedRect(b.x - 1, b.y - 1, b.width + 2, b.height + 2, 7);
+  }
+
   drawPuzzle() {
     if (this.isPhoneHud) {
       this.syncPhoneHud();
@@ -1813,13 +1936,15 @@ export class PubScene extends Phaser.Scene {
     const g = this.puzzleGraphics;
     if (!g) return;
     g.clear();
-    g.fillStyle(0x142019, 0.94);
+    g.fillStyle(0xe84f3b, 0.14);
+    g.fillRoundedRect(912, 57, 196, 122, 10);
+    g.fillStyle(0x120d0c, 0.96);
     g.fillRoundedRect(916, 61, 188, 114, 8);
-    g.lineStyle(2, 0xd3a74d, 0.9);
+    g.lineStyle(2, 0xe84f3b, 0.92);
     g.strokeRoundedRect(916, 61, 188, 114, 8);
-    g.fillStyle(0x1f3127, 0.96);
+    g.fillStyle(0x1c1513, 0.96);
     g.fillRoundedRect(928, 83, 164, 84, 5);
-    g.lineStyle(1, 0x5c715f, 0.75);
+    g.lineStyle(1, 0x705144, 0.75);
     g.strokeRoundedRect(928, 83, 164, 84, 5);
     for (let i = 0; i < PUZZLE_GOAL; i += 1) {
       const col = i % 5;
@@ -1827,8 +1952,8 @@ export class PubScene extends Phaser.Scene {
       const { x, y } = this.getPuzzleSlot(i);
       const filled = i < this.pieces;
       const isRed = (col + row) % 2 === 1;
-      const color = filled ? (isRed ? 0xd92b24 : 0x16181a) : 0x2a3b31;
-      this.drawJigsawPiece(g, x, y, color, filled ? 1 : 0.72, col, row, 0.94);
+      const color = filled ? (isRed ? 0xd92b24 : 0x16181a) : 0x2b201d;
+      this.drawJigsawPiece(g, x, y, color, filled ? 1 : 0.78, col, row, 0.94);
     }
     const pending = this.pendingPieces ? ` (+${this.pendingPieces})` : "";
     this.hudPieces?.setText(`PUZZEL  ${this.pieces}${pending} / ${this.level.goal}  ·  SALDO: ${getPuzzleBank()}`);
@@ -2204,8 +2329,6 @@ export class PubScene extends Phaser.Scene {
             customer.orderAtBar = true;
             customer.order = this.makeOrder();
             customer.nextOrderIn = 0;
-            customer.chatLine = "Ik bestel aan de bar.";
-            customer.chatRemaining = 3;
           }
           this.refreshBubble(customer);
           return;
@@ -2551,7 +2674,7 @@ export class PubScene extends Phaser.Scene {
   spawnFloatingText(x, y, label, color = "#f4c655") {
     const popup = this.add.text(x, y, label, {
       fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color,
-      stroke: "#131d18", strokeThickness: 3, resolution: TEXT_RES
+      stroke: "#120d0c", strokeThickness: 3, resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1250);
     this.tweens.add({
       targets: popup,
@@ -2621,7 +2744,7 @@ export class PubScene extends Phaser.Scene {
       );
     }
     this.fryerGraphic.clear();
-    this.fryerGraphic.fillStyle(0x18251f, 0.95);
+    this.fryerGraphic.fillStyle(0x140e0d, 0.95);
     this.fryerGraphic.fillRoundedRect(p.x - 29, barY, 58, 12, 4);
     this.fryerGraphic.fillStyle(this.fryer.state === "burnt" ? 0xe84f3b : this.fryer.state === "ready" ? 0x7cb875 : 0xf4c655);
     this.fryerGraphic.fillRoundedRect(p.x - 27, barY + 2, 54 * Math.min(this.fryer.elapsed / 7, 1), 8, 3);
@@ -2738,7 +2861,7 @@ export class PubScene extends Phaser.Scene {
           : 1;
       this.drawGlass(g, x, y, this.handItem.productId, fill, 1.2);
       if (this.handItem.kind === "pouring" || this.handItem.kind === "partialDrink") {
-        g.fillStyle(0x131d18, 0.92);
+        g.fillStyle(0x140e0d, 0.92);
         g.fillRoundedRect(x - 13, y - 35, 26, 6, 2);
         g.fillStyle(this.handItem.kind === "partialDrink" ? 0xff9f43 : 0xf4c655, 1);
         g.fillRoundedRect(x - 12, y - 34, Math.max(2, 24 * fill), 4, 1.5);
@@ -2771,12 +2894,14 @@ export class PubScene extends Phaser.Scene {
     const anger = Math.max(...this.customers.filter((c) => c.order).map((c) => c.wait), 0);
     const angryMood = anger > this.level.moodThreshold;
     this.hudMood?.setText(angryMood ? "SFEER: ONGEDULDIG" : "SFEER: GEZELLIG");
-    this.hudMood?.setColor(angryMood ? "#f0785d" : "#b7d28c");
+    this.hudMood?.setColor(angryMood ? "#ff8b79" : "#d7e6a3");
     this.drawOrderMats();
     this.drawSelectedOrderHighlight();
     this.feedbackTime = Math.max(0, this.feedbackTime - deltaSeconds);
     this.feedbackText?.setVisible(this.feedbackTime > 0);
     this.feedbackText?.setText(this.feedbackTime > 0 ? this.feedback : "");
+    const feedbackBorder = this.feedbackTone === "error" ? 0xe84f3b : this.feedbackTone === "success" ? 0xf4c655 : 0xe84f3b;
+    this.syncFloatingBannerFrame(this.feedbackBoxGraphic, this.feedbackText, feedbackBorder);
     this.drawPuzzle();
     if (this.isPhoneHud) this.syncPhoneHud();
   }
@@ -2928,11 +3053,11 @@ export class PubScene extends Phaser.Scene {
       const selected = this.selectedOrderCustomer === customer;
       const waitRatio = Phaser.Math.Clamp(customer.wait / this.level.angerThreshold, 0, 1);
       const barColor = waitRatio > 0.85 ? 0xe84f3b : waitRatio > 0.55 ? 0xf4c655 : 0x7cb875;
-      g.fillStyle(0x142019, 0.94);
+      g.fillStyle(0x130e0c, 0.94);
       g.fillRoundedRect(x, y, cardWidth, 38, 6);
-      g.lineStyle(selected ? 2.5 : 1.2, selected ? 0xffffff : 0xd5a64b, 0.95);
+      g.lineStyle(selected ? 2.5 : 1.2, selected ? 0xe84f3b : 0xd6a64c, 0.95);
       g.strokeRoundedRect(x, y, cardWidth, 38, 6);
-      g.fillStyle(0x283c31, 0.9);
+      g.fillStyle(0x2c1f1c, 0.9);
       g.fillRect(x + 4, y + 32, cardWidth - 8, 3);
       g.fillStyle(barColor, 1);
       g.fillRect(x + 4, y + 32, Math.max(2, (cardWidth - 8) * (1 - waitRatio)), 3);
@@ -3012,6 +3137,7 @@ export class PubScene extends Phaser.Scene {
     this.interactionGraphic.clear();
     if (this.paused) {
       this.prompt?.setText("");
+      this.syncFloatingBannerFrame(this.promptBoxGraphic, this.prompt, 0xe84f3b);
       this.phonePromptLabel = "GEPAUZEERD";
       this.activePlayerIndex = 0;
       return;
@@ -3046,6 +3172,7 @@ export class PubScene extends Phaser.Scene {
       prompts.push(prompt);
     });
     this.prompt?.setText(prompts.join("  ·  "));
+    this.syncFloatingBannerFrame(this.promptBoxGraphic, this.prompt, 0xe84f3b);
     this.activePlayerIndex = 0;
   }
 
@@ -3588,22 +3715,22 @@ export class PubScene extends Phaser.Scene {
       localStorage.setItem("groupieCookedUnlocked", String(Math.min(LEVELS.length - 1, unlocked)));
     } catch { /* Progress still works for this session if storage is unavailable. */ }
     const g = this.add.graphics().setDepth(1200);
-    g.fillStyle(0x122019, 0.88);
+    g.fillStyle(0x0c0908, 0.9);
     g.fillRect(0, 0, 1120, 720);
-    g.fillStyle(0xf4c655);
+    g.fillStyle(0xd6a64c);
     g.fillRoundedRect(275, 185, 570, 350, 12);
-    g.fillStyle(0x213329);
+    g.fillStyle(0x181210);
     g.fillRoundedRect(283, 193, 554, 334, 9);
     this.add.text(560, 238, newlyUnlockedSjaars ? "GEÏNSTALLEERD ALS SJAARS!" : "DIENST GESLAAGD", {
       fontFamily: UI_FONT, fontSize: "15px", fontStyle: "bold", color: "#f4c655", letterSpacing: 3, resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1201);
     this.add.text(560, 286, newlyUnlockedSjaars ? "Welkom bij SjaarsCooked!" : "De puzzel is compleet!", {
-      fontFamily: "Georgia, serif", fontSize: "34px", color: "#f7eedc", resolution: TEXT_RES
+      fontFamily: "Georgia, serif", fontSize: "34px", color: "#fff5e4", resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1201);
     const total = Math.floor(this.elapsed);
     const duration = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
     this.add.text(560, 336, `BONNEN ${this.ordersServed}  ·  BONUS +${this.bonusPiecesEarned + levelBonus}  ·  TIJD ${duration}`, {
-      fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#d8dfce", resolution: TEXT_RES
+      fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#e6d8ca", resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1201);
     this.add.text(560, 366, `TOTAAL SALDO: ${totalBank} PUZZELSTUKJES`, {
       fontFamily: UI_FONT, fontSize: "14px", fontStyle: "bold", color: "#f4c655", resolution: TEXT_RES
@@ -3616,8 +3743,8 @@ export class PubScene extends Phaser.Scene {
 
     const hasNext = this.levelIndex < LEVELS.length - 1;
     const devReturn = isDevReturnActive();
-    const shopBtn = this.add.rectangle(445, 452, 205, 48, 0x355041)
-      .setStrokeStyle(1.5, 0xf4c655).setDepth(1201).setInteractive({ useHandCursor: true });
+    const shopBtn = this.add.rectangle(445, 452, 205, 48, 0x261412)
+      .setStrokeStyle(1.5, 0xd6a64c).setDepth(1201).setInteractive({ useHandCursor: true });
     this.add.text(445, 452, "PUZZELWINKEL", {
       fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1, resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1202);
@@ -3634,7 +3761,8 @@ export class PubScene extends Phaser.Scene {
     });
 
     const nextLabel = hasNext ? "VOLGEND LEVEL" : (devReturn ? "TERUG NAAR DEV" : "TERUG NAAR MENU");
-    const button = this.add.rectangle(675, 452, 205, 48, 0xe84f3b).setDepth(1201).setInteractive({ useHandCursor: true });
+    const button = this.add.rectangle(675, 452, 205, 48, 0x8e1916)
+      .setStrokeStyle(1.8, 0xe84f3b).setDepth(1201).setInteractive({ useHandCursor: true });
     this.add.text(675, 452, nextLabel, {
       fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#fff5df", letterSpacing: 1, resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1202);
@@ -3658,7 +3786,7 @@ export class PubScene extends Phaser.Scene {
     if (devReturn && hasNext) {
       const devBtn = this.add.text(560, 502, "TERUG NAAR DEV DASHBOARD", {
         fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#f4c655",
-        backgroundColor: "#18251f", padding: { x: 10, y: 4 }, resolution: TEXT_RES
+        backgroundColor: "#140e0d", padding: { x: 10, y: 4 }, resolution: TEXT_RES
       }).setOrigin(0.5).setDepth(1202).setInteractive({ useHandCursor: true });
       devBtn.on("pointerdown", () => {
         soundEffects.playPop();
@@ -3674,16 +3802,38 @@ export class PubScene extends Phaser.Scene {
       delete document.body.dataset.phoneControls;
       this.releaseVirtualMove();
       const devReturn = isDevReturnActive();
-      this.pauseShade = this.add.rectangle(560, 360, 1120, 720, 0x101a15, 0.82).setDepth(1100);
-      this.pauseText = this.add.text(560, 300, "EVEN OP ADEM KOMEN", {
-        fontFamily: "Georgia, serif", fontSize: "38px", color: "#f7eedc", resolution: TEXT_RES
+      this.pauseShade = this.add.rectangle(560, 360, 1120, 720, 0x0c0908, 0.86).setDepth(1100);
+      this.pauseCard = this.add.rectangle(560, 344, 540, 304, 0x16100f, 0.98)
+        .setStrokeStyle(2, 0xe84f3b)
+        .setDepth(1100);
+      this.pauseText = this.add.text(560, 232, "EVEN OP ADEM KOMEN", {
+        fontFamily: "Georgia, serif", fontSize: "32px", color: "#fff5e4", resolution: TEXT_RES
       }).setOrigin(0.5).setDepth(1101);
-      this.pauseHint = this.add.text(560, 368, this.isPhoneHud ? "Tik hier om verder te gaan" : "Druk op Esc om verder te gaan", {
-        fontFamily: UI_FONT, fontSize: "15px", fontStyle: "bold", color: "#f4c655", backgroundColor: "#293e33", padding: { x: 14, y: 7 }, resolution: TEXT_RES
+
+      this.pauseControlsBox = this.add.rectangle(560, 314, 476, 94, 0x211614, 0.95)
+        .setStrokeStyle(1, 0xd6a64c)
+        .setDepth(1101);
+      this.pauseControlsTitle = this.add.text(560, 282, "BESTURING", {
+        fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#f4c655", letterSpacing: 2, resolution: TEXT_RES
+      }).setOrigin(0.5).setDepth(1102);
+      const controlsCopy = this.isPhoneHud
+        ? "Joystick links: lopen · Knop rechts: BEDIEN\nTik links op een bon om focus te wisselen"
+        : this.playerCount === 2
+          ? "Speler 1: WASD = lopen · Spatie = bedienen\nSpeler 2: Pijltjes = lopen · Enter = bedienen · Esc = pauze"
+          : "WASD of pijltjestoetsen = lopen · Spatie = bedienen\nKlik op een bon of druk Esc om te pauzeren";
+      this.pauseControlsBody = this.add.text(560, 318, controlsCopy, {
+        fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#f0e5d7",
+        align: "center", lineSpacing: 6, wordWrap: { width: 452 }, resolution: TEXT_RES
+      }).setOrigin(0.5).setDepth(1102);
+
+      this.pauseHint = this.add.text(560, 404, this.isPhoneHud ? "TIK OM VERDER TE GAAN" : "VERDER SPELEN (ESC)", {
+        fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#fff5e4",
+        backgroundColor: "#8e1916", padding: { x: 18, y: 9 }, resolution: TEXT_RES
       }).setOrigin(0.5).setDepth(1101).setInteractive({ useHandCursor: true });
       this.pauseHint.on("pointerdown", () => this.togglePause());
-      this.pauseMenuBtn = this.add.text(560, 434, devReturn ? "TERUG NAAR DEV DASHBOARD" : "TERUG NAAR MENU", {
-        fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: devReturn ? "#f4c655" : "#d8dfce", resolution: TEXT_RES
+
+      this.pauseMenuBtn = this.add.text(560, 456, devReturn ? "TERUG NAAR DEV DASHBOARD" : "TERUG NAAR MENU", {
+        fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: devReturn ? "#f4c655" : "#d6c8bc", resolution: TEXT_RES
       }).setOrigin(0.5).setDepth(1101).setInteractive({ useHandCursor: true });
       this.pauseMenuBtn.on("pointerdown", () => {
         if (devReturn) window.location.href = "./dev.html";
@@ -3695,9 +3845,17 @@ export class PubScene extends Phaser.Scene {
         this.updatePhoneControlLayout();
       }
       this.pauseShade?.destroy();
+      this.pauseCard?.destroy();
+      this.pauseControlsBox?.destroy();
+      this.pauseControlsTitle?.destroy();
+      this.pauseControlsBody?.destroy();
       this.pauseText?.destroy();
       this.pauseHint?.destroy();
       this.pauseMenuBtn?.destroy();
+      this.pauseCard = null;
+      this.pauseControlsBox = null;
+      this.pauseControlsTitle = null;
+      this.pauseControlsBody = null;
       this.pauseMenuBtn = null;
     }
   }
