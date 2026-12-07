@@ -1,41 +1,38 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <!-- Homepagina -->
   <url>
     <loc>https://timodenuyl.nl/</loc>
+    <lastmod>2026-12-07</lastmod>
     <priority>1.0</priority>
   </url>
-
-  <!-- Contactpagina -->
-  <url>
-    <loc>https://timodenuyl.nl/contact.html</loc>
-    <priority>0.8</priority>
-  </url>
-
-  <!-- Foto/Projectpagina -->
   <url>
     <loc>https://timodenuyl.nl/Photos.html</loc>
-    <priority>0.8</priority>
+    <lastmod>2026-12-07</lastmod>
+    <priority>0.9</priority>
   </url>
-
-  <!-- Voeg hier extra pagina’s toe als je die maakt -->
-  
-  <!-- Evenementen:Halftijd -->
   <url>
-    <loc>https://timodenuyl.nl/Halftijd.html</loc>
+    <loc>https://timodenuyl.nl/contact.html</loc>
+    <lastmod>2026-12-07</lastmod>
     <priority>0.8</priority>
   </url>
-
-  <!-- Evenementen: Kickbox wedstrijd -->
   <url>
-    <loc>https://timodenuyl.nl/Kickbox_wedstrijd.html</loc>
+    <loc>https://timodenuyl.nl/evenementen/Halftijd.html</loc>
+    <lastmod>2026-12-07</lastmod>
     <priority>0.8</priority>
   </url>
-
-  <!-- Evenementen: Ragnarok -->
   <url>
-    <loc>https://timodenuyl.nl/Ragnarok.html</loc>
+    <loc>https://timodenuyl.nl/evenementen/Kickbox_wedstrijd.html</loc>
+    <lastmod>2026-12-07</lastmod>
     <priority>0.8</priority>
   </url>
-
+  <url>
+    <loc>https://timodenuyl.nl/evenementen/Ragnarok.html</loc>
+    <lastmod>2026-12-07</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://timodenuyl.nl/GroupieCooked/</loc>
+    <lastmod>2026-12-07</lastmod>
+    <priority>0.9</priority>
+  </url>
 </urlset>
