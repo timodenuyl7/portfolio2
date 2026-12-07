@@ -15,3 +15,41 @@ const game = new Phaser.Game({
 });
 
 window.addEventListener("beforeunload", () => game.destroy(true));
+
+const suggestForm = document.getElementById("menu-suggest-form");
+const suggestStatus = document.getElementById("menu-suggest-status");
+if (suggestForm) {
+  suggestForm.querySelectorAll("input, textarea").forEach((field) => {
+    field.addEventListener("keydown", (event) => event.stopPropagation());
+    field.addEventListener("keyup", (event) => event.stopPropagation());
+  });
+  suggestForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submitBtn = suggestForm.querySelector("button[type='submit']");
+    if (submitBtn) submitBtn.disabled = true;
+    if (suggestStatus) {
+      suggestStatus.className = "menu-suggest-status";
+      suggestStatus.textContent = "Versturen...";
+    }
+    try {
+      const response = await fetch(suggestForm.action, {
+        method: "POST",
+        body: new FormData(suggestForm),
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok) throw new Error("Submit failed");
+      suggestForm.reset();
+      if (suggestStatus) {
+        suggestStatus.className = "menu-suggest-status";
+        suggestStatus.textContent = "Verstuurd! Bedankt.";
+      }
+    } catch {
+      if (suggestStatus) {
+        suggestStatus.className = "menu-suggest-status is-error";
+        suggestStatus.textContent = "Versturen mislukt, probeer opnieuw.";
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+}

@@ -7,10 +7,12 @@ import {
   isDevReturnActive,
   isSjaarsUnlocked,
   isSoundMuted,
+  resetAllProgress,
   setDevReturnActive,
   setPlayerRole,
   setSoundMuted,
-  syncDocumentTitle
+  syncDocumentTitle,
+  unlockAllForDev
 } from "../data/upgrades.js";
 
 const UI_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
@@ -76,6 +78,7 @@ export class MenuScene extends Phaser.Scene {
     this.scale.refresh();
 
     const sjaarsUnlocked = isSjaarsUnlocked();
+    const unlocked = this.getUnlockedLevel();
     if (!this.pendingDevLaunch) {
       this.role = sjaarsUnlocked ? (this.role ?? getPlayerRole()) : "groupie";
     }
@@ -86,6 +89,7 @@ export class MenuScene extends Phaser.Scene {
       this.pendingDevLaunch = null;
       const resolvedDevice = launch.deviceMode ?? this.deviceMode;
       document.body.dataset.deviceMode = resolvedDevice;
+      delete document.body.dataset.supportUnlocked;
       this.scene.start(launch.scene, {
         level: launch.level,
         deviceMode: resolvedDevice,
@@ -96,6 +100,19 @@ export class MenuScene extends Phaser.Scene {
       });
       return;
     }
+
+    document.body.dataset.activeScene = "menu";
+    if (unlocked >= 1 || sjaarsUnlocked) {
+      document.body.dataset.supportUnlocked = "1";
+    } else {
+      delete document.body.dataset.supportUnlocked;
+    }
+    this.events.once("shutdown", () => {
+      if (document.body.dataset.activeScene === "menu") {
+        delete document.body.dataset.activeScene;
+      }
+      delete document.body.dataset.supportUnlocked;
+    });
 
     const isSjaars = this.role === "sjaars";
     const g = this.add.graphics();
@@ -133,6 +150,19 @@ export class MenuScene extends Phaser.Scene {
     });
     this.updateSoundButton();
 
+    if (unlocked >= 1 || sjaarsUnlocked) {
+      const resetBtn = this.add.rectangle(width - 102, 82, 150, 28, 0x3b2220)
+        .setStrokeStyle(1, 0xe84f3b)
+        .setInteractive({ useHandCursor: true });
+      this.add.text(width - 102, 82, "RESET PROGRESSIE", {
+        fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#ffb8ac", letterSpacing: 0.7, resolution: TEXT_RES
+      }).setOrigin(0.5);
+      resetBtn.on("pointerdown", () => {
+        soundEffects.playPop();
+        this.showResetConfirm();
+      });
+    }
+
     this.add.text(94, 42, `PUZZELSTUKJES: ${getPuzzleBank()}`, {
       fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#f4c655",
       backgroundColor: "#142019", padding: { x: 10, y: 6 }, resolution: TEXT_RES
@@ -149,9 +179,20 @@ export class MenuScene extends Phaser.Scene {
         soundEffects.playPop();
         window.location.href = "./dev.html";
       });
+
+      const unlockAllBtn = this.add.rectangle(104, 116, 160, 28, 0x284234)
+        .setStrokeStyle(1, 0x7cb875)
+        .setInteractive({ useHandCursor: true });
+      this.add.text(104, 116, "ALLES VRIJSPELEN", {
+        fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#b7e3a8", letterSpacing: 0.8, resolution: TEXT_RES
+      }).setOrigin(0.5);
+      unlockAllBtn.on("pointerdown", () => {
+        soundEffects.playPop();
+        unlockAllForDev(LEVELS.length - 1);
+        this.scene.restart({ role: this.role });
+      });
     }
 
-    const unlocked = this.getUnlockedLevel();
     this.add.text(width / 2, 236, "KIES JE DIENST", {
       fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#e9ad67", letterSpacing: 3, resolution: TEXT_RES
     }).setOrigin(0.5);
@@ -420,6 +461,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   showHelp() {
+    delete document.body.dataset.activeScene;
     const { width, height } = this.scale;
     const panel = this.add.container(0, 0).setDepth(10);
     panel.add(this.add.rectangle(width / 2, height / 2, width, height, 0x101a15, 0.96));
@@ -443,6 +485,58 @@ export class MenuScene extends Phaser.Scene {
     close.on("pointerdown", () => {
       soundEffects.playPop();
       panel.destroy(true);
+      document.body.dataset.activeScene = "menu";
+    });
+  }
+
+  showResetConfirm() {
+    delete document.body.dataset.activeScene;
+    const { width, height } = this.scale;
+    const panel = this.add.container(0, 0).setDepth(20);
+    panel.add(
+      this.add.rectangle(width / 2, height / 2, width, height, 0x101a15, 0.94)
+        .setInteractive()
+    );
+    panel.add(
+      this.add.rectangle(width / 2, height / 2, 500, 240, 0x293d32)
+        .setStrokeStyle(2, 0xe84f3b)
+    );
+    panel.add(this.add.text(width / 2, height / 2 - 72, "WEET JE DIT ZEKER?", {
+      fontFamily: "Georgia, serif", fontSize: "28px", color: "#f7eedc", resolution: TEXT_RES
+    }).setOrigin(0.5));
+    panel.add(this.add.text(width / 2, height / 2 - 26,
+      "Je vrijgespeelde levels, puzzelstukjes en upgrades worden gewist zodat je helemaal opnieuw kunt beginnen vanaf level 1.",
+      { fontFamily: UI_FONT, fontSize: "13px", color: "#e4e6d9", align: "center", lineSpacing: 5, wordWrap: { width: 430 }, resolution: TEXT_RES }
+    ).setOrigin(0.5, 0));
+
+    const cancelBtn = this.add.rectangle(width / 2 - 104, height / 2 + 72, 176, 42, 0x405444)
+      .setStrokeStyle(1, 0x9ca981)
+      .setInteractive({ useHandCursor: true });
+    panel.add(cancelBtn);
+    panel.add(this.add.text(width / 2 - 104, height / 2 + 72, "ANNULEREN", {
+      fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#f7eedc", letterSpacing: 1.2, resolution: TEXT_RES
+    }).setOrigin(0.5));
+    cancelBtn.on("pointerdown", () => {
+      soundEffects.playPop();
+      panel.destroy(true);
+      document.body.dataset.activeScene = "menu";
+    });
+
+    const confirmBtn = this.add.rectangle(width / 2 + 104, height / 2 + 72, 176, 42, 0xe84f3b)
+      .setStrokeStyle(1, 0xffdf9a)
+      .setInteractive({ useHandCursor: true });
+    panel.add(confirmBtn);
+    panel.add(this.add.text(width / 2 + 104, height / 2 + 72, "JA, RESET ALLES", {
+      fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 1.2, resolution: TEXT_RES
+    }).setOrigin(0.5));
+    confirmBtn.on("pointerdown", () => {
+      soundEffects.playPop();
+      resetAllProgress();
+      this.level = 0;
+      this.role = "groupie";
+      syncDocumentTitle("groupie");
+      panel.destroy(true);
+      this.scene.restart({ role: "groupie" });
     });
   }
 

@@ -27,7 +27,26 @@
       <a class="brand" href="#" aria-label="GroupieCooked">GROUPIE<span>COOKED</span></a>
       <span class="topline-note">DE GROUPIEBAR</span>
     </div>
-    <div id="game-container" aria-label="GroupieCooked browsergame"></div>
+    <div class="game-stage">
+      <div id="game-container" aria-label="GroupieCooked browsergame"></div>
+      <aside id="menu-suggest-card" class="menu-suggest-card" aria-label="Suggestie of contact">
+        <span class="menu-support-kicker">SUGGESTIES &amp; CONTACT</span>
+        <form id="menu-suggest-form" class="menu-suggest-form" action="https://formspree.io/f/mqpbkvva" method="POST">
+          <label>Naam<input type="text" name="naam" required></label>
+          <label>Email<input type="email" name="email" required></label>
+          <label>Bericht<textarea name="bericht" rows="2" required></textarea></label>
+          <button type="submit">Verstuur</button>
+          <span id="menu-suggest-status" class="menu-suggest-status" aria-live="polite"></span>
+        </form>
+      </aside>
+      <aside id="menu-support-card" class="menu-support-card" aria-label="Steun GroupieCooked">
+        <span class="menu-support-kicker">'vo spel of tips?</span>
+        <p class="menu-support-copy">
+          Vind jij dit spel ook zo 'vo, of heb je tips of verzoeken? Ondersteun en zet de suggesties erbij
+        </p>
+        <a class="menu-support-btn" href="https://tikkie.me/pay/qrpaiel34gttj2fjomsq" target="_blank" rel="noopener noreferrer">€0,89</a>
+      </aside>
+    </div>
     <div id="phone-controls" class="phone-controls" aria-hidden="true">
       <aside id="phone-left-panel" class="phone-side-panel phone-side-left">
         <div class="phone-hud-stack">

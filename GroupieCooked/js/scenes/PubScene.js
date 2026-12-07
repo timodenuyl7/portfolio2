@@ -173,6 +173,7 @@ export class PubScene extends Phaser.Scene {
   }
 
   create() {
+    delete document.body.dataset.activeScene;
     syncDocumentTitle(this.role);
     if (this.isPhoneHud) {
       document.body.dataset.phonePub = "active";
@@ -927,12 +928,21 @@ export class PubScene extends Phaser.Scene {
       color: "#fff0d4", backgroundColor: "#8a221d", padding: { x: 4, y: 2 },
       resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(850);
+    const bubble = this.add.text(0, 0, "", {
+      fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold",
+      color: "#223026", backgroundColor: "#fff1d2",
+      padding: { x: 7, y: 4 },
+      align: "center",
+      wordWrap: { width: 195 },
+      resolution: TEXT_RES
+    }).setOrigin(0.5, 1).setDepth(852).setVisible(false);
     this.aiGroupie = {
       character,
       grid: { ...grid },
       homeGrid: { ...grid },
       heldGraphic,
       label,
+      bubble,
       handSnack: null,
       walkPath: [],
       task: null,
@@ -991,6 +1001,16 @@ export class PubScene extends Phaser.Scene {
     g.setDepth(ai.character.container.depth + 1);
     ai.label.setPosition(ai.character.container.x, ai.character.container.y - 72)
       .setDepth(ai.character.container.depth + 2);
+    if (ai.bubble) {
+      const bubbleX = Phaser.Math.Clamp(
+        ai.character.container.x,
+        this.isPhoneHud ? 205 : 120,
+        this.isPhoneHud ? 915 : 1000
+      );
+      const bubbleY = Math.max(this.isPhoneHud ? 132 : 76, ai.character.container.y - 84);
+      ai.bubble.setPosition(bubbleX, bubbleY)
+        .setDepth(ai.character.container.depth + 3);
+    }
   }
 
   findAiPath(start, destination, avoidTiles = null) {
@@ -1072,6 +1092,114 @@ export class PubScene extends Phaser.Scene {
     });
   }
 
+  getAiMissingItems(customer) {
+    if (!customer?.arrived || !customer.order || !customer.accepted) return [];
+    const remainingDrinks = new Map();
+    this.trayItems.forEach((entry) => {
+      if (!entry.stale && (entry.age ?? 0) < this.spoilSeconds) {
+        remainingDrinks.set(entry.productId, (remainingDrinks.get(entry.productId) ?? 0) + 1);
+      }
+    });
+    let availableSnackId = this.aiGroupie?.handSnack?.productId ?? null;
+    const missing = [];
+    customer.order.items.forEach((item) => {
+      if (item.delivered) return;
+      if (PRODUCTS[item.productId].kind === "snack") {
+        if (availableSnackId === item.productId) {
+          availableSnackId = null;
+        } else {
+          missing.push(item.productId);
+        }
+        return;
+      }
+      const left = remainingDrinks.get(item.productId) ?? 0;
+      if (left > 0) {
+        remainingDrinks.set(item.productId, left - 1);
+      } else {
+        missing.push(item.productId);
+      }
+    });
+    return missing;
+  }
+
+  aiCanCompleteOrder(customer) {
+    if (!customer?.arrived || !customer.order || !customer.accepted) return false;
+    const undelivered = customer.order.items.filter((item) => !item.delivered);
+    return undelivered.length > 0 && this.getAiMissingItems(customer).length === 0;
+  }
+
+  formatAiItemName(productId) {
+    const names = {
+      pils: "Pilsje",
+      blond: "Blond",
+      weizen: "Weizen",
+      tripel: "Tripel",
+      stroh: "Stroh 80",
+      frikandel: "frikandel",
+      kroket: "kroket",
+      kaassouffle: "kaassoufflé"
+    };
+    return names[productId] ?? PRODUCTS[productId]?.short ?? productId;
+  }
+
+  updateAiRequestBubble(acceptedCustomers = null) {
+    const ai = this.aiGroupie;
+    if (!ai?.bubble) return;
+    if (this.completed) {
+      ai.bubble.setVisible(false);
+      return;
+    }
+    const list = acceptedCustomers ?? this.customers
+      .filter((customer) => customer.arrived && customer.order && customer.accepted)
+      .sort((a, b) => b.wait - a.wait);
+
+    const barStockCounts = new Map();
+    this.barStocks.forEach((stock) => {
+      const item = stock.item;
+      if (!item) return;
+      if (item.kind === "drink" && (item.stale || (item.age ?? 0) >= this.spoilSeconds)) return;
+      barStockCounts.set(item.productId, (barStockCounts.get(item.productId) ?? 0) + 1);
+    });
+
+    const partialCandidates = list
+      .map((customer) => {
+        const undelivered = customer.order.items.filter((item) => !item.delivered);
+        const missing = this.getAiMissingItems(customer);
+        const heldMatches = undelivered.length - missing.length;
+        const stillNeededOffBar = missing.filter((productId) => {
+          const onBar = barStockCounts.get(productId) ?? 0;
+          if (onBar > 0) {
+            barStockCounts.set(productId, onBar - 1);
+            return false;
+          }
+          return true;
+        });
+        return { customer, missing, heldMatches, stillNeededOffBar };
+      })
+      .filter((entry) => entry.heldMatches > 0 && entry.stillNeededOffBar.length > 0)
+      .sort((a, b) => (a.stillNeededOffBar.length - b.stillNeededOffBar.length) || (b.customer.wait - a.customer.wait));
+
+    const target = partialCandidates[0];
+    if (!target) {
+      ai.bubble.setVisible(false);
+      return;
+    }
+    const counts = new Map();
+    target.stillNeededOffBar.forEach((productId) => {
+      counts.set(productId, (counts.get(productId) ?? 0) + 1);
+    });
+    const parts = Array.from(counts.entries()).map(([productId, qty]) => {
+      const label = this.formatAiItemName(productId);
+      return qty > 1 ? `${qty}x ${label}` : `een ${label}`;
+    });
+    const listText = parts.length <= 2
+      ? parts.join(" & ")
+      : `${parts[0]} +${target.stillNeededOffBar.length - 1}`;
+    ai.bubble.setText(`Mag ik nog ${listText} voor Lid ${target.customer.index + 1}?`);
+    ai.bubble.setVisible(true);
+    this.drawAiGroupieVisuals();
+  }
+
   pickAiGroupieTask() {
     const ai = this.aiGroupie;
     if (!ai) return null;
@@ -1089,16 +1217,22 @@ export class PubScene extends Phaser.Scene {
       .filter((customer) => customer.arrived && customer.order && customer.accepted)
       .sort((a, b) => b.wait - a.wait);
 
-    const urgentServe = acceptedCustomers.find((customer) =>
-      customer.wait >= this.level.angerThreshold * 0.65 && this.aiHasNeededMatchFor(customer)
+    const urgentComplete = acceptedCustomers.find((customer) =>
+      customer.wait >= this.level.angerThreshold * 0.68 && this.aiCanCompleteOrder(customer)
     );
-    if (urgentServe) {
-      const reach = this.findAiStandSpot(urgentServe.grid.col, urgentServe.grid.row, ai.grid);
-      if (reach) return { type: "serveCustomer", customer: urgentServe, ...reach };
+    if (urgentComplete) {
+      const reach = this.findAiStandSpot(urgentComplete.grid.col, urgentComplete.grid.row, ai.grid);
+      if (reach) return { type: "serveCustomer", customer: urgentComplete, ...reach };
     }
 
     const neededCounts = new Map();
+    const minMissingByProduct = new Map();
     acceptedCustomers.forEach((customer) => {
+      const missing = this.getAiMissingItems(customer);
+      missing.forEach((productId) => {
+        const prev = minMissingByProduct.get(productId);
+        if (prev === undefined || missing.length < prev) minMissingByProduct.set(productId, missing.length);
+      });
       customer.order.items.forEach((item) => {
         if (!item.delivered) neededCounts.set(item.productId, (neededCounts.get(item.productId) ?? 0) + 1);
       });
@@ -1124,17 +1258,42 @@ export class PubScene extends Phaser.Scene {
         const carried = carriedDrinkCounts.get(item.productId) ?? 0;
         return needed > carried;
       })
-      .sort((a, b) => (Math.abs(a.col - ai.grid.col) + Math.abs(a.row - ai.grid.row)) - (Math.abs(b.col - ai.grid.col) + Math.abs(b.row - ai.grid.row)));
+      .sort((a, b) => {
+        const aNeed = minMissingByProduct.get(a.item.productId) ?? 99;
+        const bNeed = minMissingByProduct.get(b.item.productId) ?? 99;
+        if (aNeed !== bNeed) return aNeed - bNeed;
+        return (Math.abs(a.col - ai.grid.col) + Math.abs(a.row - ai.grid.row))
+          - (Math.abs(b.col - ai.grid.col) + Math.abs(b.row - ai.grid.row));
+      });
 
     for (const stock of barChoices) {
       const reach = this.findAiStandSpot(stock.col, stock.row, ai.grid);
       if (reach) return { type: "pickupBar", stock, ...reach };
     }
 
-    const serveCandidate = acceptedCustomers.find((customer) => this.aiHasNeededMatchFor(customer));
-    if (serveCandidate) {
-      const reach = this.findAiStandSpot(serveCandidate.grid.col, serveCandidate.grid.row, ai.grid);
-      if (reach) return { type: "serveCustomer", customer: serveCandidate, ...reach };
+    const completeCustomer = acceptedCustomers.find((customer) => this.aiCanCompleteOrder(customer));
+    if (completeCustomer) {
+      const reach = this.findAiStandSpot(completeCustomer.grid.col, completeCustomer.grid.row, ai.grid);
+      if (reach) return { type: "serveCustomer", customer: completeCustomer, ...reach };
+    }
+
+    // Safety fallbacks so Groupie never deadlocks when carrying partial items that cannot be completed right away:
+    // (1) customer ordered 2+ snacks while Groupie can only hold 1 snack, (2) tray completely full, or (3) a drink is about to spoil.
+    const trayFull = this.trayItems.length >= this.trayCapacity;
+    const nearSpoil = this.trayItems.some((entry) => !entry.stale && (entry.age ?? 0) >= this.spoilSeconds * 0.85);
+    const partialFallbackCustomer = acceptedCustomers.find((customer) => {
+      if (!this.aiHasNeededMatchFor(customer)) return false;
+      const missing = this.getAiMissingItems(customer);
+      const blockedBySingleSnack = Boolean(
+        ai.handSnack
+        && customer.order.items.some((item) => !item.delivered && item.productId === ai.handSnack.productId)
+        && missing.some((productId) => PRODUCTS[productId].kind === "snack")
+      );
+      return blockedBySingleSnack || trayFull || nearSpoil;
+    });
+    if (partialFallbackCustomer) {
+      const reach = this.findAiStandSpot(partialFallbackCustomer.grid.col, partialFallbackCustomer.grid.row, ai.grid);
+      if (reach) return { type: "serveCustomer", customer: partialFallbackCustomer, ...reach };
     }
 
     const unaccepted = this.customers
@@ -1288,6 +1447,8 @@ export class PubScene extends Phaser.Scene {
       }
     }
 
+    this.updateAiRequestBubble();
+
     if (ai.task && ai.walkPath.length > 0) {
       const target = ai.walkPath[0];
       const dc = target.col - ai.grid.col;
@@ -1317,9 +1478,11 @@ export class PubScene extends Phaser.Scene {
 
     if (ai.task && ai.walkPath.length === 0) {
       this.executeAiTask(ai.task);
+      this.updateAiRequestBubble();
       return;
     }
 
+    this.updateAiRequestBubble();
     ai.character.setDirection("front");
     this.placeCharacter(ai.character, ai.grid);
     this.drawAiGroupieVisuals();
@@ -1962,6 +2125,7 @@ export class PubScene extends Phaser.Scene {
       this.aiGroupie.character.container.setDepth(depth);
       this.aiGroupie.heldGraphic.setDepth(depth + 1);
       this.aiGroupie.label.setDepth(depth + 2);
+      this.aiGroupie.bubble?.setDepth(depth + 3);
     }
     this.customers.forEach((customer) => {
       if (!customer.arrived && !customer.arriving) return;
@@ -3409,6 +3573,7 @@ export class PubScene extends Phaser.Scene {
 
   completeLevel() {
     this.completed = true;
+    this.aiGroupie?.bubble?.setVisible(false);
     delete document.body.dataset.phoneControls;
     this.releaseVirtualMove();
     soundEffects.playLevelComplete();

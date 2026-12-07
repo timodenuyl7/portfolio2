@@ -20,6 +20,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   create() {
+    delete document.body.dataset.activeScene;
     delete document.body.dataset.phonePub;
     delete document.body.dataset.phoneControls;
     syncDocumentTitle(this.role);
