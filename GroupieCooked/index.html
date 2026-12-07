@@ -29,6 +29,16 @@
     </div>
     <div class="game-stage">
       <div id="game-container" aria-label="GroupieCooked browsergame"></div>
+    </div>
+    <aside id="menu-backdrop" class="menu-backdrop" aria-hidden="true">
+      <div class="menu-backdrop-band"></div>
+    </aside>
+    <div id="menu-edge-left" class="menu-edge menu-edge-left">
+      <div class="menu-edge-top">
+        <div id="menu-puzzle-badge" class="menu-chip">PUZZELSTUKJES: 0</div>
+        <button id="menu-dev-back-btn" class="menu-edge-btn is-gold" type="button" hidden>TERUG NAAR DEV</button>
+        <button id="menu-unlock-all-btn" class="menu-edge-btn is-crimson" type="button" hidden>ALLES VRIJSPELEN</button>
+      </div>
       <aside id="menu-suggest-card" class="menu-suggest-card" aria-label="Suggestie of contact">
         <span class="menu-support-kicker">SUGGESTIES &amp; CONTACT</span>
         <form id="menu-suggest-form" class="menu-suggest-form" action="https://formspree.io/f/mqpbkvva" method="POST">
@@ -39,6 +49,12 @@
           <span id="menu-suggest-status" class="menu-suggest-status" aria-live="polite"></span>
         </form>
       </aside>
+    </div>
+    <div id="menu-edge-right" class="menu-edge menu-edge-right">
+      <div class="menu-edge-top menu-edge-top-right">
+        <button id="menu-sound-btn" class="menu-edge-btn is-sound" type="button">GELUID: UIT</button>
+        <button id="menu-reset-btn" class="menu-edge-btn is-crimson" type="button" hidden>RESET PROGRESSIE</button>
+      </div>
       <aside id="menu-support-card" class="menu-support-card" aria-label="Steun GroupieCooked">
         <span class="menu-support-kicker">'vo spel of tips?</span>
         <p class="menu-support-copy">

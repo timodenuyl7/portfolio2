@@ -7,18 +7,27 @@ body {
   font-family: "Trebuchet MS", "Segoe UI", sans-serif;
 }
 .game-shell {
+  position: relative;
   display: flex;
   min-height: 100svh;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 18px 22px 12px;
+  padding: 0;
   background:
     linear-gradient(180deg, #0d0b0a 0%, #0d0b0a 35%, #580f0d 36.5%, #8e1916 50%, #580f0d 63.5%, #0d0b0a 65%, #0d0b0a 100%);
 }
+body[data-active-scene="menu"] .game-shell {
+  background: #0d0b0a;
+}
 .game-topline, .game-caption { display: none; }
-.game-stage { position: relative; width: min(1120px, 100%, calc((100svh - 32px) * 1.55556)); aspect-ratio: 14 / 9; }
+.game-stage { position: relative; z-index: 2; width: min(1120px, 100%, calc((100svh - 32px) * 1.55556)); aspect-ratio: 14 / 9; }
 #game-container { display: grid; width: 100%; height: 100%; place-items: center; overflow: hidden; border: 1px solid rgba(214, 166, 76, .28); background: #0e0c0b; box-shadow: 0 24px 80px rgba(0, 0, 0, .55); }
+body[data-active-scene="menu"] #game-container {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
 #game-container canvas { display: block; max-width: 100%; max-height: 100%; }
 .orientation-overlay { display: none; }
 @media (max-width: 600px) {
@@ -373,7 +382,8 @@ body[data-device-mode="laptop"] .game-shell {
   width: 100vw;
   height: 100svh;
   min-height: 0;
-  padding: 4px 8px;
+  padding: 0;
+  overflow: hidden;
 }
 body[data-device-mode="laptop"] .game-topline,
 body[data-device-mode="laptop"] .game-caption {
@@ -381,7 +391,8 @@ body[data-device-mode="laptop"] .game-caption {
 }
 body[data-device-mode="laptop"] .game-stage {
   position: relative;
-  width: min(100%, calc((100svh - 12px) * 14 / 9));
+  width: min(100vw, calc(100svh * 14 / 9));
+  height: min(100svh, calc(100vw * 9 / 14));
   aspect-ratio: 14 / 9;
   flex: 0 0 auto;
 }
@@ -398,49 +409,153 @@ body[data-device-mode="laptop"] #game-container canvas {
   max-height: 100%;
   margin: 0 !important;
 }
+.menu-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-color: #0d0b0a;
+  background-image:
+    radial-gradient(ellipse 62% 28% at 50% 18%, rgba(110, 18, 16, 0.24) 0%, rgba(110, 18, 16, 0) 72%),
+    radial-gradient(circle, rgba(42, 28, 25, 0.62) 1.3px, transparent 1.5px);
+  background-size: 100% 100%, 28px 28px;
+}
+body[data-active-scene="menu"] .menu-backdrop {
+  display: block;
+}
+.menu-backdrop-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--menu-band-top, 28.33vh);
+  height: calc(var(--menu-band-bottom, 76.5vh) - var(--menu-band-top, 28.33vh));
+  background-color: #761714;
+  background-image:
+    linear-gradient(180deg, rgba(13, 11, 10, 0.92) 0%, rgba(13, 11, 10, 0) 26px, rgba(13, 11, 10, 0) calc(100% - 26px), rgba(13, 11, 10, 0.92) 100%),
+    repeating-linear-gradient(-45deg, transparent 0 15px, rgba(81, 14, 12, 0.38) 15px 20px);
+  border-top: 1px solid rgba(214, 166, 76, 0.28);
+  border-bottom: 1px solid rgba(214, 166, 76, 0.28);
+}
+body[data-active-scene="menu"][data-role="sjaars"] .menu-backdrop-band {
+  background-color: #8f1a16;
+  background-image:
+    linear-gradient(180deg, rgba(13, 11, 10, 0.92) 0%, rgba(13, 11, 10, 0) 26px, rgba(13, 11, 10, 0) calc(100% - 26px), rgba(13, 11, 10, 0.92) 100%),
+    repeating-linear-gradient(-45deg, transparent 0 15px, rgba(98, 16, 14, 0.38) 15px 20px);
+}
+.menu-edge {
+  display: none;
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top), 2vh);
+  bottom: max(12px, env(safe-area-inset-bottom), 2vh);
+  z-index: 9;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+body[data-active-scene="menu"] .menu-edge {
+  display: flex;
+}
+.menu-edge-left {
+  left: max(14px, env(safe-area-inset-left), 1.5vw);
+  align-items: flex-start;
+}
+.menu-edge-right {
+  right: max(14px, env(safe-area-inset-right), 1.5vw);
+  align-items: flex-end;
+}
+.menu-edge-top {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  pointer-events: auto;
+}
+.menu-edge-top-right {
+  align-items: flex-end;
+}
+.menu-chip,
+.menu-edge-btn {
+  width: clamp(128px, 14.5vw, 178px);
+  padding: clamp(6px, 0.7vw, 8px) clamp(8px, 0.9vw, 12px);
+  border-radius: 6px;
+  background: rgba(23, 18, 17, 0.96);
+  border: 1px solid #d6a64c;
+  color: #f4c655;
+  font-family: inherit;
+  font-size: clamp(9px, 0.85vw, 11.5px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+.menu-edge-btn {
+  cursor: pointer;
+  color: #fff5e4;
+  background: rgba(27, 19, 18, 0.96);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+.menu-edge-btn:hover {
+  transform: translateY(-1px);
+}
+.menu-edge-btn.is-gold {
+  border-color: #f4c655;
+  color: #f4c655;
+  background: rgba(30, 21, 19, 0.96);
+}
+.menu-edge-btn.is-crimson {
+  border-color: #e84f3b;
+  color: #ffd8cf;
+  background: rgba(77, 21, 18, 0.96);
+}
+.menu-edge-btn.is-sound {
+  border-color: #f4c655;
+}
+.menu-edge-btn.is-sound.is-muted {
+  border-color: #6c5d56;
+}
 .menu-support-card {
   display: none;
-  position: absolute;
-  right: 1.4%;
-  bottom: 3%;
-  z-index: 8;
-  width: clamp(104px, 14%, 154px);
-  max-height: 46%;
+  pointer-events: auto;
+  width: clamp(120px, 14.5vw, 180px);
+  max-height: 46vh;
   overflow-y: auto;
   flex-direction: column;
-  gap: 4px;
-  padding: clamp(5px, 0.7vw, 8px);
+  gap: 5px;
+  padding: clamp(6px, 0.75vw, 10px);
   border-radius: 9px;
   background: rgba(14, 11, 10, 0.94);
   border: 1.5px solid rgba(214, 166, 76, 0.72);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 14px rgba(244, 198, 85, 0.14);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: inherit;
 }
 body[data-active-scene="menu"][data-tikkie-unlocked="1"] .menu-support-card {
   display: flex;
 }
 .menu-support-kicker {
   color: #f4c655;
-  font-size: clamp(6.5px, 0.72vw, 8px);
+  font-size: clamp(7px, 0.72vw, 8.5px);
   font-weight: 800;
   letter-spacing: 0.12em;
 }
 .menu-support-copy {
   margin: 0;
   color: #e4d8ca;
-  font-size: clamp(7px, 0.8vw, 9.2px);
-  line-height: 1.28;
+  font-size: clamp(7.5px, 0.8vw, 9.8px);
+  line-height: 1.3;
 }
 .menu-support-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(3px, 0.45vw, 5px) clamp(6px, 0.7vw, 8px);
+  padding: clamp(4px, 0.48vw, 6px) clamp(6px, 0.7vw, 8px);
   border-radius: 5px;
   background: #c93727;
   border: 1px solid #ffb996;
   color: #fff8e9;
-  font-size: clamp(7px, 0.82vw, 9.5px);
+  font-size: clamp(7.5px, 0.82vw, 10px);
   font-weight: 800;
   text-align: center;
   text-decoration: none;
@@ -456,21 +571,18 @@ body[data-active-scene="menu"][data-tikkie-unlocked="1"] .menu-support-card {
 }
 .menu-suggest-card {
   display: none;
-  position: absolute;
-  left: 1.4%;
-  bottom: 3%;
-  z-index: 8;
-  width: clamp(132px, 19.5%, 212px);
-  max-height: 68%;
+  pointer-events: auto;
+  width: clamp(138px, 16.5vw, 224px);
+  max-height: 62vh;
   overflow-y: auto;
   flex-direction: column;
   gap: 5px;
-  padding: clamp(6px, 0.8vw, 10px);
+  padding: clamp(7px, 0.85vw, 11px);
   border-radius: 9px;
   background: rgba(14, 11, 10, 0.94);
   border: 1.5px solid rgba(232, 79, 59, 0.72);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 16px rgba(232, 79, 59, 0.16);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: inherit;
 }
 body[data-active-scene="menu"][data-support-unlocked="1"] .menu-suggest-card {
   display: flex;
@@ -533,6 +645,33 @@ body[data-active-scene="menu"][data-support-unlocked="1"] .menu-suggest-card {
 }
 .menu-suggest-status.is-error {
   color: #ff9c8e;
+}
+@media (max-height: 520px) {
+  .menu-edge {
+    top: max(6px, env(safe-area-inset-top));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    gap: 5px;
+  }
+  .menu-edge-top {
+    gap: 4px;
+  }
+  .menu-chip,
+  .menu-edge-btn {
+    width: clamp(104px, 14vw, 148px);
+    padding: 4px 6px;
+    font-size: 8.5px;
+  }
+  .menu-suggest-card {
+    width: clamp(118px, 17vw, 170px);
+    max-height: 58vh;
+    padding: 6px;
+    gap: 3px;
+  }
+  .menu-support-card {
+    width: clamp(104px, 14vw, 148px);
+    max-height: 44vh;
+    padding: 5px 6px;
+  }
 }
 @media (orientation: portrait) {
   body[data-device-mode="phone"] .game-shell { display: none; }

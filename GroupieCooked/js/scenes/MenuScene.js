@@ -115,6 +115,7 @@ export class MenuScene extends Phaser.Scene {
     }
 
     document.body.dataset.activeScene = "menu";
+    document.body.dataset.role = this.role;
     if (unlocked >= 1 || sjaarsUnlocked) {
       document.body.dataset.supportUnlocked = "1";
     } else {
@@ -125,66 +126,19 @@ export class MenuScene extends Phaser.Scene {
     } else {
       delete document.body.dataset.tikkieUnlocked;
     }
-    this.events.once("shutdown", () => {
-      if (document.body.dataset.activeScene === "menu") {
-        delete document.body.dataset.activeScene;
-      }
-      delete document.body.dataset.supportUnlocked;
-      delete document.body.dataset.tikkieUnlocked;
-    });
 
     const isSjaars = this.role === "sjaars";
-    const bandColor = isSjaars ? 0x8f1a16 : 0x761714;
-    const bandStripeColor = isSjaars ? 0x62100e : 0x510e0c;
     const bandTop = 204;
     const bandBottom = sjaarsUnlocked ? 556 : 546;
-    const bandHeight = bandBottom - bandTop;
 
     const g = this.add.graphics();
-    g.fillStyle(0x0d0b0a, 1);
-    g.fillRect(0, 0, width, height);
-
-    // Subtle dark-red ambient glow behind title
+    // Subtle dark-red ambient glow behind title over unified full-screen backdrop
     g.fillStyle(0x6e1210, 0.22);
     g.fillEllipse(width / 2, 134, 620, 170);
     g.fillStyle(0xe84f3b, 0.08);
     g.fillEllipse(width / 2, 136, 400, 100);
 
-    // Subtle obsidian diamond/dot texture in top and bottom dark zones
-    g.fillStyle(0x2a1c19, 0.55);
-    for (let px = 22; px < width; px += 28) {
-      for (let py = 18; py < bandTop - 4; py += 28) {
-        g.fillCircle(px + ((py / 28) % 2) * 14, py, 1.3);
-      }
-      for (let py = bandBottom + 14; py < height - 10; py += 28) {
-        g.fillCircle(px + ((py / 28) % 2) * 14, py, 1.3);
-      }
-    }
-
-    // Crimson horizontal middle stage band
-    g.fillStyle(bandColor, 1);
-    g.fillRect(0, bandTop, width, bandHeight);
-
-    // Diagonal darker crimson stripes clipped cleanly inside the middle band
-    for (let sx = -bandHeight; sx < width + bandHeight; sx += 20) {
-      const x1 = sx;
-      const y1 = bandBottom;
-      const x2 = sx + bandHeight;
-      const y2 = bandTop;
-      g.lineStyle(5, bandStripeColor, 0.36);
-      g.lineBetween(x1, y1, x2, y2);
-    }
-
-    // Soft obsidian vignettes blending band top & bottom
-    g.fillGradientStyle(0x0d0b0a, 0x0d0b0a, 0x0d0b0a, 0x0d0b0a, 0.92, 0.92, 0, 0);
-    g.fillRect(0, bandTop, width, 26);
-    g.fillGradientStyle(0x0d0b0a, 0x0d0b0a, 0x0d0b0a, 0x0d0b0a, 0, 0, 0.92, 0.92);
-    g.fillRect(0, bandBottom - 26, width, 26);
-    g.lineStyle(1, 0xd6a64c, 0.28);
-    g.lineBetween(0, bandTop, width, bandTop);
-    g.lineBetween(0, bandBottom, width, bandBottom);
-
-    // Decorative pub doodles flanking the center column (clear of left/right HTML cards)
+    // Decorative pub doodles flanking the center column
     this.drawMenuDoodles(g, width);
 
     this.add.text(width / 2, 74, isSjaars ? "SJAARSCOOKED" : "GROUPIEBAR", {
@@ -201,62 +155,25 @@ export class MenuScene extends Phaser.Scene {
       fontFamily: UI_FONT, fontSize: "15px", color: "#dcd0c2", resolution: TEXT_RES
     }).setOrigin(0.5);
 
-    this.soundButton = this.add.rectangle(width - 102, 42, 150, 34, 0x1b1312)
-      .setStrokeStyle(1.2, 0xd6a64c).setInteractive({ useHandCursor: true });
-    this.soundLabel = this.add.text(width - 102, 42, "", {
-      fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#fff5e4", resolution: TEXT_RES
-    }).setOrigin(0.5);
-    this.soundButton.on("pointerdown", () => {
-      setSoundMuted(!isSoundMuted());
-      this.updateSoundButton();
-      if (!isSoundMuted()) soundEffects.playPop();
+    this.bindMenuEdgeControls(unlocked, sjaarsUnlocked);
+    this.syncMenuBackdropBand(bandTop, bandBottom);
+    const rafId = requestAnimationFrame(() => this.syncMenuBackdropBand(bandTop, bandBottom));
+    const onResize = () => this.syncMenuBackdropBand(bandTop, bandBottom);
+    window.addEventListener("resize", onResize);
+    this.scale.on("resize", onResize);
+
+    this.events.once("shutdown", () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize);
+      this.scale.off("resize", onResize);
+      this.unbindMenuEdgeControls();
+      if (document.body.dataset.activeScene === "menu") {
+        delete document.body.dataset.activeScene;
+      }
+      delete document.body.dataset.role;
+      delete document.body.dataset.supportUnlocked;
+      delete document.body.dataset.tikkieUnlocked;
     });
-    this.updateSoundButton();
-
-    if (unlocked >= 1 || sjaarsUnlocked) {
-      const resetBtn = this.add.rectangle(width - 102, 82, 150, 28, 0x4d1512)
-        .setStrokeStyle(1.2, 0xe84f3b)
-        .setInteractive({ useHandCursor: true });
-      this.add.text(width - 102, 82, "RESET PROGRESSIE", {
-        fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#ffd8cf", letterSpacing: 0.7, resolution: TEXT_RES
-      }).setOrigin(0.5);
-      resetBtn.on("pointerdown", () => {
-        soundEffects.playPop();
-        this.showResetConfirm();
-      });
-    }
-
-    this.add.rectangle(104, 42, 160, 32, 0x171211).setStrokeStyle(1, 0xd6a64c);
-    this.add.text(104, 42, `PUZZELSTUKJES: ${getPuzzleBank()}`, {
-      fontFamily: UI_FONT, fontSize: "11.5px", fontStyle: "bold", color: "#f4c655", resolution: TEXT_RES
-    }).setOrigin(0.5);
-
-    if (isDevReturnActive()) {
-      const devBackBtn = this.add.rectangle(104, 82, 160, 28, 0x1e1513)
-        .setStrokeStyle(1.2, 0xf4c655)
-        .setInteractive({ useHandCursor: true });
-      this.add.text(104, 82, "TERUG NAAR DEV", {
-        fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#f4c655", letterSpacing: 0.8, resolution: TEXT_RES
-      }).setOrigin(0.5);
-      devBackBtn.on("pointerdown", () => {
-        soundEffects.playPop();
-        window.location.href = "./dev.html";
-      });
-
-      const unlockAllBtn = this.add.rectangle(104, 116, 160, 28, 0x3b1311)
-        .setStrokeStyle(1.2, 0xe84f3b)
-        .setInteractive({ useHandCursor: true });
-      this.add.text(104, 116, "ALLES VRIJSPELEN", {
-        fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#ffd7cc", letterSpacing: 0.8, resolution: TEXT_RES
-      }).setOrigin(0.5);
-      unlockAllBtn.on("pointerdown", () => {
-        soundEffects.playPop();
-        unlockAllForDev(LEVELS.length - 1);
-        this.tutorialEnabled = null;
-        this.tutorialUserToggled = false;
-        this.scene.restart({ role: this.role });
-      });
-    }
 
     this.add.text(width / 2, 236, "KIES JE DIENST", {
       fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#fff2dc", letterSpacing: 3, resolution: TEXT_RES
@@ -477,12 +394,68 @@ export class MenuScene extends Phaser.Scene {
       soundEffects.playPop();
       this.showHelp();
     });
+  }
 
-    this.add.text(width / 2, height - 22, isSjaars
-      ? "SjaarsCooked · Een studentenkroeg op een drukke avond"
-      : "Een studentenkroeg op een drukke avond", {
-      fontFamily: "Georgia, serif", fontSize: "13px", fontStyle: "italic", color: "#8e7e71", resolution: TEXT_RES
-    }).setOrigin(0.5);
+  syncMenuBackdropBand(bandTop, bandBottom) {
+    const canvas = this.game?.canvas;
+    const shell = document.querySelector(".game-shell");
+    if (!canvas || !shell) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.height) return;
+    const topPx = rect.top + (bandTop / 720) * rect.height;
+    const bottomPx = rect.top + (bandBottom / 720) * rect.height;
+    shell.style.setProperty("--menu-band-top", `${topPx.toFixed(1)}px`);
+    shell.style.setProperty("--menu-band-bottom", `${bottomPx.toFixed(1)}px`);
+  }
+
+  bindMenuEdgeControls(unlocked, sjaarsUnlocked) {
+    const puzzleBadge = document.getElementById("menu-puzzle-badge");
+    const devBackBtn = document.getElementById("menu-dev-back-btn");
+    const unlockAllBtn = document.getElementById("menu-unlock-all-btn");
+    const soundBtn = document.getElementById("menu-sound-btn");
+    const resetBtn = document.getElementById("menu-reset-btn");
+    const devReturn = isDevReturnActive();
+
+    if (puzzleBadge) puzzleBadge.textContent = `PUZZELSTUKJES: ${getPuzzleBank()}`;
+    if (devBackBtn) {
+      devBackBtn.hidden = !devReturn;
+      devBackBtn.onclick = () => {
+        soundEffects.playPop();
+        window.location.href = "./dev.html";
+      };
+    }
+    if (unlockAllBtn) {
+      unlockAllBtn.hidden = !devReturn;
+      unlockAllBtn.onclick = () => {
+        soundEffects.playPop();
+        unlockAllForDev(LEVELS.length - 1);
+        this.tutorialEnabled = null;
+        this.tutorialUserToggled = false;
+        this.scene.restart({ role: this.role });
+      };
+    }
+    if (resetBtn) {
+      resetBtn.hidden = !(unlocked >= 1 || sjaarsUnlocked);
+      resetBtn.onclick = () => {
+        soundEffects.playPop();
+        this.showResetConfirm();
+      };
+    }
+    if (soundBtn) {
+      soundBtn.onclick = () => {
+        setSoundMuted(!isSoundMuted());
+        this.updateSoundButton();
+        if (!isSoundMuted()) soundEffects.playPop();
+      };
+    }
+    this.updateSoundButton();
+  }
+
+  unbindMenuEdgeControls() {
+    ["menu-dev-back-btn", "menu-unlock-all-btn", "menu-sound-btn", "menu-reset-btn"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.onclick = null;
+    });
   }
 
   drawMenuDoodles(g, width) {
@@ -529,8 +502,11 @@ export class MenuScene extends Phaser.Scene {
 
   updateSoundButton() {
     const muted = isSoundMuted();
-    this.soundLabel?.setText(muted ? "GELUID: UIT" : "GELUID: AAN");
-    this.soundButton?.setStrokeStyle(1.2, muted ? 0x6c5d56 : 0xf4c655);
+    const soundBtn = document.getElementById("menu-sound-btn");
+    if (soundBtn) {
+      soundBtn.textContent = muted ? "GELUID: UIT" : "GELUID: AAN";
+      soundBtn.classList.toggle("is-muted", muted);
+    }
   }
 
   setDeviceMode(mode) {
