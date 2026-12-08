@@ -26,6 +26,7 @@ import {
   renderGroupieSpriteSvg,
   renderLidSpriteSvg,
   renderMainBeerGlassSvg,
+  renderSoosCartoonSvg,
   renderStratumSvg,
   renderUnitIconSvg,
   renderUpgradeIconSvg
@@ -430,57 +431,50 @@ function renderDiorama(force = false) {
   `;
 
   // 4. Dispuutshuis vol met bierhalende foeten
-  els.dispuutshuisMeta.textContent = `${dispuutshuisCount} actief · Bierhalende foeten`;
+  els.dispuutshuisMeta.textContent = `${dispuutshuisCount} actief`;
   els.dispuutshuisVisual.classList.toggle("is-unowned", dispuutshuisCount === 0);
   els.dispuutshuisVisual.innerHTML = `
     ${renderDispuutshuisSvg()}
     <p class="tap-caption">${
       dispuutshuisCount === 0
-        ? "Ontgrendel het Dispuutshuis vol met bierhalende foeten (4.200 biertjes)"
-        : "De foeten slepen non-stop kratten pils het Dispuutshuis binnen!"
+        ? "Vanaf 4.200 biertjes"
+        : "Foeten slepen kratten pils!"
     }</p>
   `;
 
-  // 5. De Soos (het witte gebouw vol tappers)
-  els.soosMeta.textContent = `${soosCount} actief · Soos vol tappers`;
+  // 5. De Soos (het witte cartoon gebouw vol tappers)
+  els.soosMeta.textContent = `${soosCount} actief`;
   els.soosVisual.classList.toggle("is-unowned", soosCount === 0);
-  const tappersCount = soosCount > 0 ? Math.min(5, 2 + soosCount) : 0;
-  const tappersOverlay = tappersCount > 0
-    ? `<div class="soos-tappers-overlay">${Array.from({ length: tappersCount }, (_, i) => renderLidSpriteSvg(2, i, true)).join("")}</div>`
-    : "";
   els.soosVisual.innerHTML = `
-    <div class="soos-photo-wrap">
-      <img class="soos-photo" src="./assets/soos.png" alt="De Soos — het witte gebouw" />
-      ${tappersOverlay}
-    </div>
+    ${renderSoosCartoonSvg(soosCount > 0)}
     <p class="tap-caption">${
       soosCount === 0
-        ? "Het witte Soos-gebouw wacht op tappers (vanaf 26.000 biertjes)"
-        : "Alle bars in het witte Soos-pand staan ramvol tappers!"
+        ? "Vanaf 26.000 biertjes"
+        : "Witte Soos vol tappers!"
     }</p>
   `;
 
   // 6. Heel Stratum
-  els.stratumMeta.textContent = `${stratumCount} actief · Stratumseind`;
+  els.stratumMeta.textContent = `${stratumCount} actief`;
   els.stratumVisual.classList.toggle("is-unowned", stratumCount === 0);
   els.stratumVisual.innerHTML = `
     ${renderStratumSvg()}
     <p class="tap-caption">${
       stratumCount === 0
-        ? "Neem heel Stratumseind over (vanaf 165.000 biertjes)"
-        : "Alle kroegen van heel Stratum schenken Astarte-pils!"
+        ? "Vanaf 165.000 biertjes"
+        : "Heel Stratum tapt Astarte!"
     }</p>
   `;
 
   // 7. De Bierfabriek
-  els.bierfabriekMeta.textContent = `${bierfabriekCount} actief · Industriële tap`;
+  els.bierfabriekMeta.textContent = `${bierfabriekCount} actief`;
   els.bierfabriekVisual.classList.toggle("is-unowned", bierfabriekCount === 0);
   els.bierfabriekVisual.innerHTML = `
     ${renderBierfabriekSvg()}
     <p class="tap-caption">${
       bierfabriekCount === 0
-        ? "Bouw je eigen Bierfabriek (vanaf 1,10 mln biertjes)"
-        : "De Astarte Bierfabriek pompt non-stop goud pils de stad door!"
+        ? "Vanaf 1,10 mln biertjes"
+        : "Fabriek brouwt voluit!"
     }</p>
   `;
 }

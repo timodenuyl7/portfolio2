@@ -373,6 +373,70 @@ export function renderBouwvalTapSvg(tapCount = 1, activePour = false) {
   `;
 }
 
+export function renderSoosCartoonSvg(active = false) {
+  const windowFill = active ? "#ffe373" : "#6e5546";
+  const doorGlow = active ? "#ffd24a" : "#4a382e";
+  return `
+    <svg class="soos-cartoon-svg" viewBox="0 0 280 112" width="280" height="92" aria-hidden="true">
+      <!-- Donker mansardedak + middenkapel + ronde dakramen -->
+      <polygon points="18,32 34,12 246,12 262,32" fill="#231f22" stroke="#141112" stroke-width="1.5" />
+      <circle cx="70" cy="21" r="6" fill="#e8dfd2" stroke="#231f22" stroke-width="1.5" />
+      <circle cx="70" cy="21" r="3" fill="#4f433c" />
+      <circle cx="210" cy="21" r="6" fill="#e8dfd2" stroke="#231f22" stroke-width="1.5" />
+      <circle cx="210" cy="21" r="3" fill="#4f433c" />
+      <rect x="122" y="6" width="36" height="26" rx="2" fill="#f7f0e5" stroke="#231f22" stroke-width="1.5" />
+      <polygon points="118,8 140,1 162,8" fill="#2a2427" />
+      <rect x="131" y="12" width="18" height="14" rx="1.5" fill="${windowFill}" stroke="#3b312c" stroke-width="1.2" />
+
+      <!-- Witte monumentale voorgevel -->
+      <rect x="16" y="31" width="248" height="70" rx="2" fill="#faf3e8" stroke="#cfc3b2" stroke-width="1.5" />
+      <!-- Kroonlijst en middenrisaliet -->
+      <rect x="14" y="30" width="252" height="5" rx="1" fill="#e8dfd0" stroke="#9e907e" stroke-width="1" />
+      <rect x="112" y="34" width="56" height="67" fill="#fffaf2" stroke="#ded3c3" stroke-width="1.2" />
+      <rect x="16" y="65" width="248" height="3.5" fill="#e4dacb" />
+
+      <!-- 5 Bovenramen -->
+      <rect x="30" y="40" width="20" height="21" rx="1.5" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
+      <rect x="69" y="40" width="20" height="21" rx="1.5" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
+      <rect x="130" y="39" width="20" height="23" rx="1.5" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
+      <rect x="191" y="40" width="20" height="21" rx="1.5" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
+      <rect x="230" y="40" width="20" height="21" rx="1.5" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
+
+      <!-- Smeedijzeren balkonnetje midden -->
+      <rect x="119" y="57" width="42" height="8" rx="1" fill="none" stroke="#2c2627" stroke-width="1.6" />
+      <line x1="126" y1="57" x2="126" y2="65" stroke="#2c2627" stroke-width="1.2" />
+      <line x1="133" y1="57" x2="133" y2="65" stroke="#2c2627" stroke-width="1.2" />
+      <line x1="140" y1="57" x2="140" y2="65" stroke="#2c2627" stroke-width="1.2" />
+      <line x1="147" y1="57" x2="147" y2="65" stroke="#2c2627" stroke-width="1.2" />
+      <line x1="154" y1="57" x2="154" y2="65" stroke="#2c2627" stroke-width="1.2" />
+
+      <!-- 4 Boogramen begane grond + ronde voordeur -->
+      <path d="M30 96 L30 79 A10 8 0 0 1 50 79 L50 96 Z" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
+      <path d="M69 96 L69 79 A10 8 0 0 1 89 79 L89 96 Z" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
+      <path d="M126 101 L126 78 A14 11 0 0 1 154 78 L154 101 Z" fill="${doorGlow}" stroke="#362a25" stroke-width="1.5" />
+      <path d="M191 96 L191 79 A10 8 0 0 1 211 79 L211 96 Z" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
+      <path d="M230 96 L230 79 A10 8 0 0 1 250 79 L250 96 Z" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
+
+      ${active ? `
+        <!-- Tappers juichend met pils voor de Soos -->
+        <g>
+          <circle cx="105" cy="87" r="4.5" fill="#eab991" />
+          <rect x="100" y="92" width="10" height="10" rx="2" fill="#151314" />
+          <rect x="110" y="83" width="5" height="8" rx="1" fill="#ffd85c" stroke="#fff" stroke-width="0.6" />
+          <circle cx="175" cy="87" r="4.5" fill="#dca279" />
+          <rect x="170" y="92" width="10" height="10" rx="2" fill="#d92b24" />
+          <rect x="165" y="83" width="5" height="8" rx="1" fill="#ffd85c" stroke="#fff" stroke-width="0.6" />
+        </g>
+      ` : ""}
+
+      <!-- Zwart smeedijzeren hekwerk & boombakjes -->
+      <line x1="12" y1="98" x2="268" y2="98" stroke="#181414" stroke-width="2" />
+      <line x1="12" y1="104" x2="268" y2="104" stroke="#181414" stroke-width="2" />
+      <path d="M24 94 v11 M38 94 v11 M52 94 v11 M66 94 v11 M80 94 v11 M94 94 v11 M186 94 v11 M200 94 v11 M214 94 v11 M228 94 v11 M242 94 v11 M256 94 v11" stroke="#181414" stroke-width="1.5" />
+    </svg>
+  `;
+}
+
 export function renderDispuutshuisSvg() {
   return `
     <svg viewBox="0 0 260 96" width="260" height="84" aria-hidden="true">
@@ -473,7 +537,7 @@ export function renderUnitIconSvg(generatorId, state) {
     return renderDispuutshuisSvg();
   }
   if (generatorId === "soos") {
-    return `<img class="soos-thumb" src="./assets/soos.png" alt="De Soos" width="48" height="48" />`;
+    return renderSoosCartoonSvg(true);
   }
   if (generatorId === "stratum") {
     return renderStratumSvg();
@@ -546,7 +610,16 @@ export function renderUpgradeIconSvg(upgradeId) {
           <rect x="19" y="28" width="10" height="10" fill="#ffd85c" />
         </svg>`;
     case "soos_tappers":
-      return `<img class="soos-thumb" src="./assets/soos.png" alt="Soos upgrade" width="38" height="38" />`;
+      return `
+        <svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true">
+          <rect x="4" y="4" width="40" height="40" rx="8" fill="#3a1110" stroke="#f4c655" stroke-width="1.5" />
+          <polygon points="8,18 12,11 36,11 40,18" fill="#231f22" />
+          <rect x="9" y="18" width="30" height="20" rx="2" fill="#faf3e8" />
+          <rect x="13" y="21" width="5" height="6" fill="#ffd85c" />
+          <rect x="21.5" y="21" width="5" height="6" fill="#ffd85c" />
+          <rect x="30" y="21" width="5" height="6" fill="#ffd85c" />
+          <rect x="21" y="30" width="6" height="8" fill="#d92b24" />
+        </svg>`;
     case "stratum_kroegentocht":
       return `
         <svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true">

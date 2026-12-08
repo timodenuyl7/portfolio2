@@ -64,10 +64,10 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   max-width: 1420px;
   margin: 0 auto;
-  padding: 14px 24px;
+  padding: 9px 20px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -90,7 +90,7 @@ button {
 
 .brand-title {
   font-family: var(--font-display);
-  font-size: 1.18rem;
+  font-size: 1.14rem;
   font-weight: 700;
   color: #fff8ea;
   letter-spacing: -0.01em;
@@ -98,7 +98,7 @@ button {
 
 .topbar-subtitle {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   color: var(--muted);
   text-align: center;
 }
@@ -111,8 +111,8 @@ button {
 }
 
 .action-btn {
-  min-height: 40px;
-  padding: 8px 14px;
+  min-height: 36px;
+  padding: 6px 12px;
   border-radius: 7px;
   border: 1px solid var(--brass);
   background: linear-gradient(180deg, #2d1b18, #1e1312);
@@ -161,7 +161,7 @@ button {
   z-index: 1;
   max-width: 1420px;
   margin: 0 auto;
-  padding: 20px 24px 32px;
+  padding: 12px 20px 18px;
 }
 
 .offline-banner {
@@ -169,8 +169,8 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 18px;
-  padding: 12px 18px;
+  margin-bottom: 14px;
+  padding: 10px 16px;
   border-radius: 10px;
   border: 1px solid var(--gold);
   background: linear-gradient(90deg, rgba(168, 34, 24, 0.45), rgba(34, 22, 18, 0.96));
@@ -196,8 +196,8 @@ button {
 
 .arena-grid {
   display: grid;
-  grid-template-columns: minmax(305px, 1.06fr) minmax(320px, 1.14fr) minmax(310px, 0.98fr);
-  gap: 18px;
+  grid-template-columns: minmax(295px, 1.02fr) minmax(335px, 1.18fr) minmax(305px, 0.98fr);
+  gap: 14px;
   align-items: start;
 }
 
@@ -206,13 +206,13 @@ button {
   background: linear-gradient(180deg, rgba(66, 13, 13, 0.92), rgba(32, 7, 7, 0.95));
   border: 1px solid rgba(255, 212, 90, 0.36);
   border-radius: 14px;
-  padding: 20px;
+  padding: 14px 16px;
   box-shadow: 0 18px 46px rgba(24, 2, 2, 0.55), inset 0 1px 0 rgba(255, 225, 148, 0.14);
 }
 
 .eyebrow {
   margin: 0 0 2px;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -224,14 +224,14 @@ button {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 12px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
 }
 
 .panel-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.35rem;
+  font-size: 1.24rem;
   font-weight: 700;
   color: #fff6e6;
 }
@@ -352,19 +352,19 @@ button {
 
 .counter-block {
   width: 100%;
-  padding-bottom: 14px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
 
 .beer-counter-line {
-  margin: 4px 0 6px;
+  margin: 2px 0 4px;
   display: flex;
   align-items: baseline;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   font-family: var(--font-display);
-  font-size: clamp(2.2rem, 3.3vw, 2.95rem);
-  line-height: 1.05;
+  font-size: clamp(2rem, 3vw, 2.65rem);
+  line-height: 1.04;
   color: #fff9ec;
   text-shadow: 0 3px 16px rgba(242, 157, 24, 0.34);
 }
@@ -375,20 +375,20 @@ button {
 }
 
 .beer-unit {
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   font-weight: 600;
   color: var(--gold);
 }
 
 .rate-summary {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.82rem;
   color: #e6d7c5;
 }
 
 /* Tap-Koorts Fever Meter */
 .fever-wrap {
-  margin-top: 12px;
+  margin-top: 8px;
   text-align: left;
 }
 
@@ -397,8 +397,8 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 5px;
-  font-size: 0.77rem;
+  margin-bottom: 4px;
+  font-size: 0.74rem;
   font-weight: 700;
 }
 
@@ -416,7 +416,7 @@ button {
 }
 
 .fever-track {
-  height: 10px;
+  height: 9px;
   width: 100%;
   border-radius: 999px;
   background: rgba(13, 10, 9, 0.84);
@@ -441,9 +441,9 @@ button {
 .beer-stage {
   position: relative;
   width: 100%;
-  max-width: 360px;
+  max-width: 288px;
   aspect-ratio: 1 / 1;
-  margin: 14px 0 8px;
+  margin: 8px 0 6px;
   display: grid;
   place-items: center;
   user-select: none;
@@ -506,8 +506,8 @@ button {
 .beer-button {
   position: relative;
   z-index: 3;
-  width: 214px;
-  height: 248px;
+  width: 184px;
+  height: 214px;
   padding: 0;
   border: 0;
   border-radius: 28px;
@@ -650,8 +650,8 @@ button {
 }
 
 .click-hint {
-  margin: 4px 0 0;
-  font-size: 0.8rem;
+  margin: 2px 0 0;
+  font-size: 0.76rem;
   color: var(--muted);
   max-width: 325px;
 }
@@ -663,7 +663,7 @@ button {
 }
 
 .bar-bay {
-  padding: 15px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -677,37 +677,43 @@ button {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 5px;
 }
 
 .bay-title {
   margin: 0;
-  font-size: 0.96rem;
+  font-size: 0.9rem;
   font-weight: 700;
   color: #fff5e4;
 }
 
 .bay-meta {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.74rem;
   color: var(--gold);
   font-weight: 600;
 }
 
 .visual-lane {
   position: relative;
-  min-height: 84px;
+  min-height: 60px;
   border-radius: 9px;
   border: 1px solid rgba(255, 212, 90, 0.22);
   background:
     radial-gradient(ellipse 60% 80% at 25% 15%, rgba(255, 212, 90, 0.14), transparent 70%),
     radial-gradient(ellipse 60% 80% at 78% 15%, rgba(240, 84, 62, 0.14), transparent 70%),
     linear-gradient(180deg, rgba(16, 11, 10, 0.88) 0%, rgba(36, 19, 16, 0.92) 74%, rgba(62, 29, 21, 0.96) 74%, rgba(34, 16, 13, 0.96) 100%);
-  padding: 8px 12px;
+  padding: 5px 8px;
   display: flex;
   align-items: flex-end;
   gap: 6px;
   overflow: hidden;
+}
+
+.visual-lane .sprite-svg {
+  width: auto;
+  height: 46px;
+  display: block;
 }
 
 .lane-empty {
@@ -715,7 +721,7 @@ button {
   text-align: center;
   align-self: center;
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   color: rgba(203, 186, 169, 0.78);
 }
 
@@ -756,7 +762,7 @@ button {
 }
 
 .tap-stage {
-  min-height: 176px;
+  min-height: 118px;
   border-radius: 9px;
   border: 1px solid rgba(255, 212, 90, 0.28);
   background: radial-gradient(ellipse 84% 76% at 50% 42%, rgba(212, 34, 28, 0.42), rgba(255, 166, 34, 0.14) 56%, rgba(24, 6, 6, 0.94) 100%);
@@ -764,7 +770,13 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 8px 12px 10px;
+  padding: 6px 10px 7px;
+}
+
+.bouwval-tap-svg {
+  height: 108px;
+  width: auto;
+  display: block;
 }
 
 .tap-stage.is-unowned .bouwval-tap-svg {
@@ -773,15 +785,40 @@ button {
 }
 
 .tap-caption {
-  margin: 4px 0 0;
-  font-size: 0.78rem;
+  margin: 3px 0 0;
+  font-size: 0.73rem;
+  line-height: 1.24;
   color: var(--muted);
   text-align: center;
 }
 
+.venues-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.bar-bay.venue-card {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.venue-card .bay-head {
+  margin-bottom: 4px;
+}
+
+.venue-card .bay-title {
+  font-size: 0.84rem;
+}
+
+.venue-card .bay-meta {
+  font-size: 0.71rem;
+}
+
 .venue-stage {
   position: relative;
-  min-height: 92px;
+  min-height: 84px;
   border-radius: 9px;
   border: 1px solid rgba(255, 212, 90, 0.26);
   background:
@@ -791,8 +828,8 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 8px 10px;
+  gap: 3px;
+  padding: 6px 8px;
   overflow: hidden;
 }
 
@@ -801,42 +838,15 @@ button {
   filter: saturate(0.7);
 }
 
-.soos-photo-wrap {
-  position: relative;
+.venue-stage svg {
   width: 100%;
-  max-width: 260px;
-  height: 108px;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1.5px solid var(--gold);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
-}
-
-.soos-photo {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 42%;
+  max-height: 58px;
+  height: auto;
   display: block;
 }
 
-.soos-tappers-overlay {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 44px;
-  padding: 2px 8px;
-  background: linear-gradient(180deg, transparent 0%, rgba(28, 6, 6, 0.9) 65%);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 4px;
-}
-
-.soos-thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
+.soos-cartoon-svg {
+  max-height: 62px;
 }
 
 .foet-runner {
@@ -879,7 +889,7 @@ button {
 
 /* Right Shop */
 .shop-section {
-  margin-top: 16px;
+  margin-top: 10px;
 }
 
 .shop-section-head {
@@ -887,12 +897,12 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .shop-subheading {
-  margin: 0 0 8px;
-  font-size: 0.78rem;
+  margin: 0 0 6px;
+  font-size: 0.74rem;
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -914,14 +924,14 @@ button {
 }
 
 .qty-btn {
-  min-width: 38px;
-  min-height: 28px;
-  padding: 4px 8px;
+  min-width: 36px;
+  min-height: 26px;
+  padding: 3px 7px;
   border: 0;
   border-radius: 5px;
   background: transparent;
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -942,15 +952,15 @@ button {
 .generators-list {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 6px;
 }
 
 .shop-empty {
   margin: 0;
-  padding: 12px;
+  padding: 9px 10px;
   border-radius: 8px;
   border: 1px dashed rgba(255, 212, 90, 0.28);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   color: var(--muted);
 }
 
@@ -961,9 +971,9 @@ button {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 12px;
-  padding: 11px 12px 13px;
-  border-radius: 10px;
+  gap: 10px;
+  padding: 7px 10px 9px;
+  border-radius: 9px;
   border: 1px solid rgba(255, 212, 90, 0.26);
   background: linear-gradient(135deg, #211614, #171110);
   text-align: left;
@@ -1012,9 +1022,9 @@ button {
 }
 
 .shop-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
   background: #130d0c;
   border: 1px solid rgba(255, 212, 90, 0.3);
   display: grid;
@@ -1024,8 +1034,8 @@ button {
 }
 
 .shop-icon svg {
-  max-width: 44px;
-  max-height: 44px;
+  max-width: 36px;
+  max-height: 36px;
 }
 
 .shop-info {
@@ -1034,23 +1044,23 @@ button {
 
 .shop-name {
   display: block;
-  font-size: 0.96rem;
+  font-size: 0.9rem;
   font-weight: 700;
   color: #fff8ea;
 }
 
 .shop-desc {
   display: block;
-  margin-top: 2px;
-  font-size: 0.77rem;
+  margin-top: 1px;
+  font-size: 0.72rem;
   color: var(--muted);
-  line-height: 1.32;
+  line-height: 1.24;
 }
 
 .shop-stats {
   display: block;
-  margin-top: 4px;
-  font-size: 0.76rem;
+  margin-top: 2px;
+  font-size: 0.72rem;
   font-weight: 600;
   color: #ebddce;
 }
@@ -1059,20 +1069,20 @@ button {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 3px;
+  gap: 2px;
   flex-shrink: 0;
 }
 
 .shop-owned {
   font-family: var(--font-display);
-  font-size: 1.28rem;
+  font-size: 1.15rem;
   font-weight: 700;
   color: var(--gold);
   line-height: 1;
 }
 
 .shop-cost {
-  font-size: 0.84rem;
+  font-size: 0.78rem;
   font-weight: 800;
   color: #9ff08a;
 }
