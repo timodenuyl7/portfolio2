@@ -436,10 +436,13 @@
   <script type="module">
     import { LEVELS, PRODUCTS } from "./js/data/products.js";
     import {
+      GROUPIE_UPGRADE_CATALOG,
       UPGRADE_CATALOG,
       addPuzzlePieces,
+      getGroupieUpgradeLevels,
       getPlayerRole,
       getPuzzleBank,
+      getStarsForLevel,
       getUnlockedLevelIndex,
       getUpgradeLevels,
       isSjaarsUnlocked,
@@ -483,6 +486,7 @@
       const role = getPlayerRole();
       const bank = getPuzzleBank();
       const upgrades = getUpgradeLevels();
+      const groupieUpgrades = getGroupieUpgradeLevels();
 
       document.getElementById("stat-unlocked").textContent = `Level ${unlocked + 1} / ${LEVELS.length}`;
       const sjaarsEl = document.getElementById("stat-sjaars");
@@ -493,9 +497,13 @@
       roleEl.textContent = role === "sjaars" ? "SjaarsCooked" : "GroupieCooked";
 
       document.getElementById("stat-bank").textContent = `${bank} stuks`;
-      document.getElementById("stat-upgrades").textContent = "Upgrades: " + UPGRADE_CATALOG
+      const playerSummary = "Speler: " + UPGRADE_CATALOG
         .map((item) => `${item.name} ${upgrades[item.id] ?? 0}/${item.maxLevel}`)
         .join(" · ");
+      const groupieSummary = "Groupie opvoeding: " + GROUPIE_UPGRADE_CATALOG
+        .map((item) => `${item.name} ${groupieUpgrades[item.id] ?? 0}/${item.maxLevel}`)
+        .join(" · ");
+      document.getElementById("stat-upgrades").textContent = `${playerSummary} | ${groupieSummary}`;
 
       document.getElementById("btn-toggle-role").disabled = !sjaarsUnlocked;
       document.getElementById("btn-open-shop").href = `./index.html?devScene=shop&devRole=${role}&devDevice=${state.device}&devReturn=1`;
@@ -510,6 +518,8 @@
         card.className = "level-card";
 
         const isUnlocked = idx <= unlocked;
+        const stars = getStarsForLevel(idx);
+        const starsDisplay = `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`;
         const hasSnacks = (level.snacks?.length ?? 0) > 0;
         const drinkTags = level.drinks
           .map((id) => `<span class="item-tag">${PRODUCTS[id]?.name ?? id}</span>`)
@@ -522,7 +532,7 @@
           <div>
             <div class="level-head">
               <div>
-                <div class="level-num">Dienst ${idx + 1} · ${level.theme.toUpperCase()}</div>
+                <div class="level-num">Dienst ${idx + 1} · ${level.theme.toUpperCase()} · <span style="color:#f4c655">${starsDisplay}</span></div>
                 <h3 class="level-title">${level.title}</h3>
                 <p class="level-sub">${level.subtitle}</p>
               </div>

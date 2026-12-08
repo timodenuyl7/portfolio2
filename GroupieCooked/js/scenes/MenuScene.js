@@ -3,6 +3,7 @@ import { LEVELS } from "../data/products.js";
 import {
   getPlayerRole,
   getPuzzleBank,
+  getStarsForLevel,
   getUnlockedLevelIndex,
   isDevReturnActive,
   isSjaarsUnlocked,
@@ -188,6 +189,7 @@ export class MenuScene extends Phaser.Scene {
       const y = 278;
       const available = index <= unlocked;
       const selected = index === this.level;
+      const stars = getStarsForLevel(index);
       if (selected) {
         this.add.rectangle(x + buttonWidth / 2, y, buttonWidth + 8, 52, 0xe84f3b, 0.22);
       }
@@ -200,12 +202,18 @@ export class MenuScene extends Phaser.Scene {
       )
         .setStrokeStyle(selected ? 2 : 1.4, selected ? 0xe84f3b : available ? 0xd6a64c : 0x4b3b34)
         .setInteractive({ useHandCursor: available });
-      const number = this.add.text(x + buttonWidth / 2, y, String(index + 1), {
-        fontFamily: UI_FONT, fontSize: "20px", fontStyle: "bold",
+      const number = this.add.text(x + buttonWidth / 2, available ? y - 6 : y, String(index + 1), {
+        fontFamily: UI_FONT, fontSize: available ? "18px" : "20px", fontStyle: "bold",
         color: selected ? "#fff6e5" : available ? "#f7eedc" : "#6c5d56",
         resolution: TEXT_RES
       }).setOrigin(0.5);
       if (available) {
+        const starG = this.add.graphics();
+        for (let s = 0; s < 3; s += 1) {
+          const sx = x + buttonWidth / 2 + (s - 1) * 12;
+          const sy = y + 13;
+          this.drawMiniStar(starG, sx, sy, 4.3, 2.0, s < stars);
+        }
         const selectLevel = () => {
           soundEffects.playPop();
           this.level = index;
@@ -577,9 +585,9 @@ export class MenuScene extends Phaser.Scene {
     const sjaarsHelp = this.role === "sjaars"
       ? "\n\nSJAARS-STAND: jij tapt en zet drankjes op de bar; jouw automatische Groupie neemt bonnen op en serveert de hele zaal!"
       : "";
-    panel.add(this.add.text(width / 2, height / 2 - 110,
-      `DOEL: maak bestellingen compleet en vul de puzzel tot 20 stukken.\n\n1. Neem bij een wachtend Lid de bestelling op.\n2. Pak het juiste glas en tap het drankje (of frituur de snack en leg hem op een bordje).\n3. Serveer het bij elk Lid dat dat product op de bon heeft.\n\nTe rustig? Gebruik de TELEFOON op de bar om extra Leden (tot 60) binnen te roepen!${sjaarsHelp}\n\nLAPTOP 1 SPELER: WASD of pijltjes + spatie · 2P: P1 WASD + spatie, P2 pijltjes + Enter.\nTELEFOON: houd het scherm horizontaal · joystick links · BEDIEN rechts.`,
-      { fontFamily: UI_FONT, fontSize: "12px", color: "#e8ddd0", align: "center", lineSpacing: 4, wordWrap: { width: 615 }, resolution: TEXT_RES }
+    panel.add(this.add.text(width / 2, height / 2 - 114,
+      `DOEL: maak bestellingen compleet en vul de puzzel tot 20 stukken.\n\n1. Neem bij een wachtend Lid de bestelling op.\n2. Pak het juiste glas en tap het drankje (of frituur de snack en leg hem op een bordje).\n3. Serveer het bij elk Lid dat dat product op de bon heeft.\n\nTe rustig? Gebruik de TELEFOON op de bar om extra Leden (tot 60) binnen te roepen! Leden in de weg kun je wegduwen (ze worden dan wel boos). In de Puzzelwinkel kun je een Sprintknop en Twee handen kopen.${sjaarsHelp}\n\nLAPTOP 1P: WASD/pijltjes + spatie · Duwen: E · Sprint (winkel): Shift.\nLAPTOP 2P: P1 WASD + spatie + E + L-Shift · P2 pijltjes + Enter + / + R-Shift.\nTELEFOON: horizontaal · joystick links · DUW, SPRINT en BEDIEN rechts.`,
+      { fontFamily: UI_FONT, fontSize: "11.5px", color: "#e8ddd0", align: "center", lineSpacing: 4, wordWrap: { width: 625 }, resolution: TEXT_RES }
     ).setOrigin(0.5, 0));
     const close = this.add.rectangle(width / 2, height / 2 + 184, 190, 48, 0x8e1916)
       .setStrokeStyle(1.5, 0xe84f3b).setInteractive({ useHandCursor: true });
@@ -645,6 +653,19 @@ export class MenuScene extends Phaser.Scene {
       panel.destroy(true);
       this.scene.restart({ role: "groupie" });
     });
+  }
+
+  drawMiniStar(g, cx, cy, outerR, innerR, filled) {
+    const pts = [];
+    for (let i = 0; i < 10; i += 1) {
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 === 0 ? outerR : innerR;
+      pts.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+    }
+    g.fillStyle(filled ? 0xf4c655 : 0x3a2c27, 1);
+    g.fillPoints(pts, true);
+    g.lineStyle(0.9, filled ? 0xfff3d4 : 0x7d6245, 0.9);
+    g.strokePoints(pts, true);
   }
 
   getUnlockedLevel() {

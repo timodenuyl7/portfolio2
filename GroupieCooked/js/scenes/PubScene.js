@@ -6,10 +6,12 @@ import { loadBarLayout } from "../data/barLayout.js";
 import {
   addPuzzlePieces,
   getGameStats,
+  getGroupieStats,
   getPlayerRole,
   getPuzzleBank,
   isDevReturnActive,
   isSoundMuted,
+  saveLevelStars,
   setPlayerRole,
   setSoundMuted,
   syncDocumentTitle,
@@ -33,10 +35,17 @@ const CUSTOMER_LOOKS = [
 const ANGER_LINES = [
   "Groupie schiet op", "2 woorden 9 letters", "Waar zijn je hardloopschoenen?", "DORST!"
 ];
+const PUSH_ANGER_LINES = [
+  "Hé, niet duwen!", "Rustig aan!", "Pas op man!", "Wie duwt daar?!"
+];
 const CHAT_LINES = ["Proost!", "Wat een avond.", "Lekker biertje!", "Zing je mee?"];
 
 export class PubScene extends Phaser.Scene {
   constructor() { super("pub"); }
+
+  get aiGroupie() {
+    return this.aiGroupies?.[0] ?? null;
+  }
 
   get currentPlayerState() {
     return this.players?.[this.activePlayerIndex] ?? null;
@@ -54,12 +63,22 @@ export class PubScene extends Phaser.Scene {
     if (this.currentPlayerState) this.currentPlayerState.grid = grid;
   }
 
+  get handItems() {
+    return this.currentPlayerState?.handItems ?? [];
+  }
+
   get handItem() {
-    return this.currentPlayerState?.handItem ?? null;
+    return this.currentPlayerState?.handItems?.[0] ?? null;
   }
 
   set handItem(item) {
-    if (this.currentPlayerState) this.currentPlayerState.handItem = item;
+    if (!this.currentPlayerState) return;
+    if (!item) this.currentPlayerState.handItems = [];
+    else this.currentPlayerState.handItems = [item];
+  }
+
+  getEffectiveMaxHands(playerIndex = this.activePlayerIndex) {
+    return this.trayOwnerIndex === playerIndex ? 1 : (this.handCapacity ?? 1);
   }
 
   get activeCustomer() {
@@ -127,20 +146,27 @@ export class PubScene extends Phaser.Scene {
     this.baseLevel = LEVELS[this.levelIndex];
     this.level = this.getDifficultyLevel(this.baseLevel, this.playerCount);
     const stats = getGameStats();
+    this.groupieStats = getGroupieStats();
     this.pourDuration = stats.pourDuration;
     this.moveSpeed = stats.moveSpeed;
     this.trayCapacity = stats.trayCapacity;
     this.spoilSeconds = stats.spoilSeconds;
+    this.sprintUnlocked = Boolean(stats.sprintUnlocked);
+    this.handCapacity = stats.handCapacity ?? 1;
+    this.sprintDuration = 1.1;
+    this.sprintCooldown = stats.sprintCooldown ?? 8.9;
+    this.sprintMultiplier = 1.72;
     this.pieces = 0;
     this.pendingPieces = 0;
     this.ordersServed = 0;
-    this.bonusPiecesEarned = 0;
+    this.fastOrdersCount = 0;
+    this.onTimeOrdersCount = 0;
     this.elapsed = 0;
     this.trayItems = [];
     this.trayOwnerIndex = null;
     this.barStocks = [];
     this.players = [];
-    this.aiGroupie = null;
+    this.aiGroupies = [];
     this.activePlayerIndex = 0;
     this.fryer = null;
     this.paused = false;
@@ -192,26 +218,46 @@ export class PubScene extends Phaser.Scene {
     this.createBarStock();
     this.createFurniture();
     this.createPlayer();
-    if (this.isSjaars) this.createAiGroupie();
+    if (this.isSjaars) this.createAiGroupies();
     this.createCustomers();
     this.createHud();
-    this.keys = this.input.keyboard.addKeys("W,A,S,D,SPACE,ESC");
+    this.keys = this.input.keyboard.addKeys("W,A,S,D,E,SPACE,ESC");
     this.cursors = this.input.keyboard.createCursorKeys();
     this.spaceKey = this.keys.SPACE;
     this.enterKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
+    this.pushKeyP1 = this.keys.E;
+    this.pushKeyP2 = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.FORWARD_SLASH);
+    this.shiftHeld = { left: false, right: false };
+    this.shiftJustPressed = { left: false, right: false };
     this.input.addPointer(1);
     this.virtualMove = { up: false, down: false, left: false, right: false };
     this.virtualStick = { x: 0, y: 0 };
     this.createTouchControls();
-    this.escapeHandler = (event) => {
+    this.keyDownHandler = (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
         this.togglePause();
+        return;
+      }
+      if (this.paused || this.completed) return;
+      if (event.key === "/") event.preventDefault();
+      if (event.code === "ShiftLeft") {
+        if (!this.shiftHeld.left) this.shiftJustPressed.left = true;
+        this.shiftHeld.left = true;
+      } else if (event.code === "ShiftRight") {
+        if (!this.shiftHeld.right) this.shiftJustPressed.right = true;
+        this.shiftHeld.right = true;
       }
     };
-    document.addEventListener("keydown", this.escapeHandler);
+    this.keyUpHandler = (event) => {
+      if (event.code === "ShiftLeft") this.shiftHeld.left = false;
+      else if (event.code === "ShiftRight") this.shiftHeld.right = false;
+    };
+    document.addEventListener("keydown", this.keyDownHandler);
+    document.addEventListener("keyup", this.keyUpHandler);
     this.events.once("shutdown", () => {
-      document.removeEventListener("keydown", this.escapeHandler);
+      document.removeEventListener("keydown", this.keyDownHandler);
+      document.removeEventListener("keyup", this.keyUpHandler);
       delete document.body.dataset.phonePub;
       delete document.body.dataset.phoneControls;
     });
@@ -231,6 +277,8 @@ export class PubScene extends Phaser.Scene {
     const joystickEl = document.getElementById("phone-joystick");
     const thumbEl = document.getElementById("phone-joystick-thumb");
     const actionBtn = document.getElementById("phone-action-btn");
+    const pushBtn = document.getElementById("phone-push-btn");
+    const sprintBtn = document.getElementById("phone-sprint-btn");
     const soundBtn = document.getElementById("phone-sound-btn");
     const pauseBtn = document.getElementById("phone-pause-btn");
     const tutorialSkipBtn = document.getElementById("phone-tutorial-skip");
@@ -248,6 +296,8 @@ export class PubScene extends Phaser.Scene {
       hand: document.getElementById("phone-hand-label"),
       ordersPanel: document.getElementById("phone-orders-panel"),
       ordersList: document.getElementById("phone-orders-list"),
+      pushBtn,
+      sprintBtn,
       soundBtn,
       pauseBtn,
       puzzleCount: document.getElementById("phone-puzzle-count"),
@@ -258,6 +308,7 @@ export class PubScene extends Phaser.Scene {
       tutorialText: document.getElementById("phone-tutorial-text"),
       promptChip: document.getElementById("phone-prompt-chip")
     };
+    if (sprintBtn) sprintBtn.hidden = !this.sprintUnlocked;
     if (puzzleGridEl && puzzleGridEl.childElementCount !== PUZZLE_GOAL) {
       puzzleGridEl.innerHTML = "";
       for (let i = 0; i < PUZZLE_GOAL; i += 1) {
@@ -305,7 +356,18 @@ export class PubScene extends Phaser.Scene {
     const onActionDown = (event) => {
       if (this.paused || this.completed) return;
       event.preventDefault();
+      this.activePlayerIndex = 0;
       this.interact();
+    };
+    const onPushDown = (event) => {
+      if (this.paused || this.completed) return;
+      event.preventDefault();
+      this.pushNearbyCustomers(0);
+    };
+    const onSprintDown = (event) => {
+      if (this.paused || this.completed || !this.sprintUnlocked) return;
+      event.preventDefault();
+      this.triggerSprint(0);
     };
     const onSoundClick = (event) => {
       event.preventDefault();
@@ -329,6 +391,8 @@ export class PubScene extends Phaser.Scene {
     joystickEl.addEventListener("pointerup", onJoystickUp);
     joystickEl.addEventListener("pointercancel", onJoystickUp);
     actionBtn.addEventListener("pointerdown", onActionDown);
+    pushBtn?.addEventListener("pointerdown", onPushDown);
+    sprintBtn?.addEventListener("pointerdown", onSprintDown);
     soundBtn?.addEventListener("pointerdown", onSoundClick);
     pauseBtn?.addEventListener("pointerdown", onPauseClick);
     tutorialSkipBtn?.addEventListener("pointerdown", onTutorialSkip);
@@ -346,6 +410,8 @@ export class PubScene extends Phaser.Scene {
       joystickEl.removeEventListener("pointerup", onJoystickUp);
       joystickEl.removeEventListener("pointercancel", onJoystickUp);
       actionBtn.removeEventListener("pointerdown", onActionDown);
+      pushBtn?.removeEventListener("pointerdown", onPushDown);
+      sprintBtn?.removeEventListener("pointerdown", onSprintDown);
       soundBtn?.removeEventListener("pointerdown", onSoundClick);
       pauseBtn?.removeEventListener("pointerdown", onPauseClick);
       tutorialSkipBtn?.removeEventListener("pointerdown", onTutorialSkip);
@@ -837,7 +903,7 @@ export class PubScene extends Phaser.Scene {
     return clip(clip(points, minY, true), maxY, false);
   }
 
-  drawBeerTray(g, x, y, items = [], scale = 1) {
+  drawBeerTray(g, x, y, items = [], scale = 1, spoilSeconds = this.spoilSeconds) {
     const width = 70 * scale;
     const height = 48 * scale;
     const top = this.heartPoints(x, y, width, height);
@@ -877,7 +943,7 @@ export class PubScene extends Phaser.Scene {
       g.lineStyle(1 * scale, 0xc9a477, 0.95);
       g.strokeEllipse(holeX, holeY, 7.5 * scale, 5.5 * scale);
       if (items[slot]) {
-        const ratio = items[slot].stale ? 0 : 1 - (items[slot].age ?? 0) / this.spoilSeconds;
+        const ratio = items[slot].stale ? 0 : 1 - (items[slot].age ?? 0) / spoilSeconds;
         const fill = items[slot].stale ? 0xe84f3b : ratio <= 0.3 ? 0xff9f43 : 0xf4c655;
         g.fillStyle(fill, 1);
         g.fillCircle(holeX, holeY, 2.7 * scale);
@@ -891,7 +957,7 @@ export class PubScene extends Phaser.Scene {
       const stackX = x + offsetX * width;
       const stackY = y + offsetY * height - layer * 4.2 * scale;
       const entry = items[slot];
-      const ratio = entry.stale ? 0 : 1 - (entry.age ?? 0) / this.spoilSeconds;
+      const ratio = entry.stale ? 0 : 1 - (entry.age ?? 0) / spoilSeconds;
       const fill = entry.stale ? 0xe84f3b : ratio <= 0.3 ? 0xff9f43 : 0xf4c655;
       g.fillStyle(fill, 1);
       g.fillCircle(stackX, stackY, 2.8 * scale);
@@ -966,8 +1032,11 @@ export class PubScene extends Phaser.Scene {
     const { startCol, endCol } = this.getBarLayout();
     const spawned = [];
     for (let index = 0; index < this.playerCount; index += 1) {
+      const rawCol = this.playerCount === 2
+        ? (index === 0 ? startCol - 1 : endCol + 1)
+        : endCol + 1;
       const preferred = {
-        col: Phaser.Math.Clamp(index === 0 ? endCol + 1 : startCol - 1, 0, GRID.columns - 1),
+        col: Phaser.Math.Clamp(rawCol, 0, GRID.columns - 1),
         row: 1.5
       };
       const grid = this.findFreePlayerSpot(preferred, spawned);
@@ -981,66 +1050,125 @@ export class PubScene extends Phaser.Scene {
       const player = {
         character,
         grid,
-        handItem: null,
+        handItems: [],
         activeCustomer: null,
-        heldItemGraphic: this.add.graphics().setDepth(501)
+        heldItemGraphic: this.add.graphics().setDepth(501),
+        pushCooldown: 0,
+        sprintRemaining: 0,
+        sprintCooldownRemaining: 0
       };
       this.players.push(player);
       this.placeCharacter(character, grid);
     }
   }
 
-  createAiGroupie() {
+  createAiGroupies() {
     this.trayOwnerIndex = "ai";
     this.updateTrayVisuals();
-    const preferred = this.layout.groupieSpot ?? { col: 7, row: 4 };
-    const used = this.players.map((player) => player.grid);
-    const grid = this.findFreePlayerSpot(preferred, used);
-    const matPos = this.project(grid.col, grid.row);
-    const mat = this.add.graphics().setDepth(4);
-    mat.fillStyle(0x4b1817, 0.42);
-    mat.fillRoundedRect(matPos.x - 24, matPos.y - 10, 48, 22, 6);
-    mat.lineStyle(1.5, 0xf4c655, 0.55);
-    mat.strokeRoundedRect(matPos.x - 24, matPos.y - 10, 48, 22, 6);
+    this.aiGroupies = [];
+    const baseSpot = this.layout.groupieSpot ?? { col: 7, row: 4 };
+    const count = Math.max(1, this.groupieStats?.groupieCount ?? 1);
+    const used = this.players.map((player) => ({ ...player.grid }));
 
-    const character = new Character(this, {
-      isPlayer: false,
-      outfit: "groupie",
-      gender: "man",
-      seed: 7
-    });
-    const heldGraphic = this.add.graphics().setDepth(501);
-    const label = this.add.text(0, 0, "GROUPIE", {
-      fontFamily: UI_FONT, fontSize: "9px", fontStyle: "bold",
-      color: "#fff0d4", backgroundColor: "#8a221d", padding: { x: 4, y: 2 },
-      resolution: TEXT_RES
-    }).setOrigin(0.5).setDepth(850);
-    const bubble = this.add.text(0, 0, "", {
-      fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold",
-      color: "#223026", backgroundColor: "#fff1d2",
-      padding: { x: 7, y: 4 },
-      align: "center",
-      wordWrap: { width: 195 },
-      resolution: TEXT_RES
-    }).setOrigin(0.5, 1).setDepth(852).setVisible(false);
-    this.aiGroupie = {
-      character,
-      grid: { ...grid },
-      homeGrid: { ...grid },
-      heldGraphic,
-      label,
-      bubble,
-      handSnack: null,
-      walkPath: [],
-      task: null,
-      cooldown: 0.25
+    for (let aiIndex = 0; aiIndex < count; aiIndex += 1) {
+      const preferred = aiIndex === 0
+        ? baseSpot
+        : {
+          col: Phaser.Math.Clamp(baseSpot.col - 2, 1, GRID.columns - 2),
+          row: Phaser.Math.Clamp(baseSpot.row, 2, GRID.rows - 2)
+        };
+      const grid = this.findFreePlayerSpot(preferred, used);
+      used.push({ ...grid });
+
+      const matPos = this.project(grid.col, grid.row);
+      const mat = this.add.graphics().setDepth(4);
+      mat.fillStyle(0x4b1817, 0.42);
+      mat.fillRoundedRect(matPos.x - 24, matPos.y - 10, 48, 22, 6);
+      mat.lineStyle(1.5, 0xf4c655, 0.55);
+      mat.strokeRoundedRect(matPos.x - 24, matPos.y - 10, 48, 22, 6);
+
+      const character = new Character(this, {
+        isPlayer: false,
+        outfit: "groupie",
+        gender: aiIndex === 0 ? "man" : "vrouw",
+        seed: 7 + aiIndex * 5
+      });
+      const heldGraphic = this.add.graphics().setDepth(501);
+      const labelText = count > 1 ? `GROUPIE ${aiIndex + 1}` : "GROUPIE";
+      const label = this.add.text(0, 0, labelText, {
+        fontFamily: UI_FONT, fontSize: "9px", fontStyle: "bold",
+        color: "#fff0d4", backgroundColor: "#8a221d", padding: { x: 4, y: 2 },
+        resolution: TEXT_RES
+      }).setOrigin(0.5).setDepth(850);
+      const bubble = this.add.text(0, 0, "", {
+        fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold",
+        color: "#223026", backgroundColor: "#fff1d2",
+        padding: { x: 7, y: 4 },
+        align: "center",
+        wordWrap: { width: 195 },
+        resolution: TEXT_RES
+      }).setOrigin(0.5, 1).setDepth(852).setVisible(false);
+
+      const ai = {
+        index: aiIndex,
+        character,
+        grid: { ...grid },
+        homeGrid: { ...grid },
+        heldGraphic,
+        label,
+        bubble,
+        trayItems: [],
+        handSnacks: [],
+        walkPath: [],
+        task: null,
+        cooldown: 0.15 + aiIndex * 0.12,
+        sprintRemaining: 0,
+        sprintCooldownRemaining: 0,
+        sprintDustTimer: 0
+      };
+      this.aiGroupies.push(ai);
+      this.placeCharacter(character, grid);
+      this.drawAiGroupieVisuals(ai);
+    }
+  }
+
+  getTapAccessTiles() {
+    const tiles = new Set();
+    const vectors = {
+      north: { col: 0, row: -1 },
+      east: { col: 1, row: 0 },
+      south: { col: 0, row: 1 },
+      west: { col: -1, row: 0 }
     };
-    this.placeCharacter(character, grid);
-    this.drawAiGroupieVisuals();
+    this.stations.forEach((station) => {
+      if (!["tap", "glass", "bottle"].includes(station.type)) return;
+      const vec = vectors[station.accessSide ?? "north"] ?? vectors.north;
+      const col = station.col + vec.col;
+      const row = station.row + vec.row;
+      if (col >= 0 && col < GRID.columns && row >= 0 && row < GRID.rows && !this.getBlocked(col, row)) {
+        tiles.add(`${col},${row}`);
+      }
+    });
+    this.stations.forEach((station) => {
+      if (!["tray", "fryer", "snacks", "plate", "bin"].includes(station.type)) return;
+      Object.values(vectors).forEach((vec) => {
+        const col = station.col + vec.col;
+        const row = station.row + vec.row;
+        if (col >= 0 && col < GRID.columns && row >= 0 && row < GRID.rows && !this.getBlocked(col, row)) {
+          tiles.add(`${col},${row}`);
+        }
+      });
+    });
+    (this.aiGroupies ?? []).forEach((ai) => {
+      if (ai?.homeGrid) {
+        tiles.delete(`${Math.round(ai.homeGrid.col)},${Math.round(ai.homeGrid.row)}`);
+      }
+    });
+    return tiles;
   }
 
   getBartenderTiles() {
-    const tiles = new Set();
+    const tiles = this.getTapAccessTiles();
     const vectors = {
       north: { col: 0, row: -1 },
       east: { col: 1, row: 0 },
@@ -1058,33 +1186,28 @@ export class PubScene extends Phaser.Scene {
         tiles.add(`${col},${row}`);
       }
     });
-    this.stations.forEach((station) => {
-      if (!["fryer", "snacks", "plate"].includes(station.type)) return;
-      Object.values(vectors).forEach((vec) => {
-        const col = station.col + vec.col;
-        const row = station.row + vec.row;
-        if (col >= 0 && col < GRID.columns && row >= 0 && row < GRID.rows && !this.getBlocked(col, row)) {
-          tiles.add(`${col},${row}`);
-        }
-      });
+    (this.aiGroupies ?? []).forEach((ai) => {
+      if (ai?.homeGrid) {
+        tiles.delete(`${Math.round(ai.homeGrid.col)},${Math.round(ai.homeGrid.row)}`);
+      }
     });
-    if (this.aiGroupie?.homeGrid) {
-      tiles.delete(`${Math.round(this.aiGroupie.homeGrid.col)},${Math.round(this.aiGroupie.homeGrid.row)}`);
-    }
     return tiles;
   }
 
-  drawAiGroupieVisuals() {
-    const ai = this.aiGroupie;
+  drawAiGroupieVisuals(ai = this.aiGroupie) {
     if (!ai) return;
     const g = ai.heldGraphic;
     g.clear();
     const trayX = ai.character.container.x + (ai.character.direction === "left" ? -5 : 5);
-    this.drawBeerTray(g, trayX, ai.character.container.y - 28, this.trayItems, 0.88);
-    if (ai.handSnack) {
-      const offset = ai.character.direction === "left" ? 28 : -28;
-      this.drawSnackShape(g, ai.character.container.x + offset, ai.character.container.y - 18, ai.handSnack.productId, "snack");
-    }
+    const aiSpoil = this.groupieStats?.spoilSeconds ?? 20;
+    this.drawBeerTray(g, trayX, ai.character.container.y - 28, ai.trayItems ?? [], 0.88, aiSpoil);
+    const snacks = ai.handSnacks ?? [];
+    snacks.forEach((snack, idx) => {
+      const offset = snacks.length > 1
+        ? (idx === 0 ? -24 : 24)
+        : (ai.character.direction === "left" ? 28 : -28);
+      this.drawSnackShape(g, ai.character.container.x + offset, ai.character.container.y - 18, snack.productId, "snack");
+    });
     g.setDepth(ai.character.container.depth + 1);
     ai.label.setPosition(ai.character.container.x, ai.character.container.y - 72)
       .setDepth(ai.character.container.depth + 2);
@@ -1168,32 +1291,38 @@ export class PubScene extends Phaser.Scene {
     return null;
   }
 
-  aiHasNeededMatchFor(customer) {
-    if (!customer?.arrived || !customer.order || !customer.accepted) return false;
+  aiHasNeededMatchFor(ai, customer) {
+    if (!ai || !customer?.arrived || !customer.order || !customer.accepted) return false;
+    const aiSpoil = this.groupieStats?.spoilSeconds ?? 20;
     return customer.order.items.some((item) => {
       if (item.delivered) return false;
       if (PRODUCTS[item.productId].kind === "snack") {
-        return this.aiGroupie?.handSnack?.productId === item.productId;
+        return ai.handSnacks.some((snack) => snack.productId === item.productId);
       }
-      return this.trayItems.some((entry) => entry.productId === item.productId && !entry.stale && (entry.age ?? 0) < this.spoilSeconds);
+      return ai.trayItems.some((entry) => entry.productId === item.productId && !entry.stale && (entry.age ?? 0) < aiSpoil);
     });
   }
 
-  getAiMissingItems(customer) {
-    if (!customer?.arrived || !customer.order || !customer.accepted) return [];
+  getAiMissingItems(ai, customer) {
+    if (!ai || !customer?.arrived || !customer.order || !customer.accepted) return [];
+    const aiSpoil = this.groupieStats?.spoilSeconds ?? 20;
     const remainingDrinks = new Map();
-    this.trayItems.forEach((entry) => {
-      if (!entry.stale && (entry.age ?? 0) < this.spoilSeconds) {
+    ai.trayItems.forEach((entry) => {
+      if (!entry.stale && (entry.age ?? 0) < aiSpoil) {
         remainingDrinks.set(entry.productId, (remainingDrinks.get(entry.productId) ?? 0) + 1);
       }
     });
-    let availableSnackId = this.aiGroupie?.handSnack?.productId ?? null;
+    const remainingSnacks = new Map();
+    ai.handSnacks.forEach((snack) => {
+      remainingSnacks.set(snack.productId, (remainingSnacks.get(snack.productId) ?? 0) + 1);
+    });
     const missing = [];
     customer.order.items.forEach((item) => {
       if (item.delivered) return;
       if (PRODUCTS[item.productId].kind === "snack") {
-        if (availableSnackId === item.productId) {
-          availableSnackId = null;
+        const leftSnack = remainingSnacks.get(item.productId) ?? 0;
+        if (leftSnack > 0) {
+          remainingSnacks.set(item.productId, leftSnack - 1);
         } else {
           missing.push(item.productId);
         }
@@ -1209,10 +1338,10 @@ export class PubScene extends Phaser.Scene {
     return missing;
   }
 
-  aiCanCompleteOrder(customer) {
-    if (!customer?.arrived || !customer.order || !customer.accepted) return false;
+  aiCanCompleteOrder(ai, customer) {
+    if (!ai || !customer?.arrived || !customer.order || !customer.accepted) return false;
     const undelivered = customer.order.items.filter((item) => !item.delivered);
-    return undelivered.length > 0 && this.getAiMissingItems(customer).length === 0;
+    return undelivered.length > 0 && this.getAiMissingItems(ai, customer).length === 0;
   }
 
   formatAiItemName(productId) {
@@ -1229,13 +1358,7 @@ export class PubScene extends Phaser.Scene {
     return names[productId] ?? PRODUCTS[productId]?.short ?? productId;
   }
 
-  updateAiRequestBubble(acceptedCustomers = null) {
-    const ai = this.aiGroupie;
-    if (!ai?.bubble) return;
-    if (this.completed) {
-      ai.bubble.setVisible(false);
-      return;
-    }
+  updateAiRequestBubbles(acceptedCustomers = null) {
     const list = acceptedCustomers ?? this.customers
       .filter((customer) => customer.arrived && customer.order && customer.accepted)
       .sort((a, b) => b.wait - a.wait);
@@ -1248,50 +1371,69 @@ export class PubScene extends Phaser.Scene {
       barStockCounts.set(item.productId, (barStockCounts.get(item.productId) ?? 0) + 1);
     });
 
-    const partialCandidates = list
-      .map((customer) => {
-        const undelivered = customer.order.items.filter((item) => !item.delivered);
-        const missing = this.getAiMissingItems(customer);
-        const heldMatches = undelivered.length - missing.length;
-        const stillNeededOffBar = missing.filter((productId) => {
-          const onBar = barStockCounts.get(productId) ?? 0;
-          if (onBar > 0) {
-            barStockCounts.set(productId, onBar - 1);
-            return false;
-          }
-          return true;
-        });
-        return { customer, missing, heldMatches, stillNeededOffBar };
-      })
-      .filter((entry) => entry.heldMatches > 0 && entry.stillNeededOffBar.length > 0)
-      .sort((a, b) => (a.stillNeededOffBar.length - b.stillNeededOffBar.length) || (b.customer.wait - a.customer.wait));
+    const claimedCustomers = new Set();
+    (this.aiGroupies ?? []).forEach((ai) => {
+      if (!ai?.bubble) return;
+      if (this.completed) {
+        ai.bubble.setVisible(false);
+        return;
+      }
 
-    const target = partialCandidates[0];
-    if (!target) {
-      ai.bubble.setVisible(false);
-      return;
-    }
-    const counts = new Map();
-    target.stillNeededOffBar.forEach((productId) => {
-      counts.set(productId, (counts.get(productId) ?? 0) + 1);
+      const simBar = new Map(barStockCounts);
+      const partialCandidates = list
+        .filter((customer) => !claimedCustomers.has(customer))
+        .map((customer) => {
+          const undelivered = customer.order.items.filter((item) => !item.delivered);
+          const missing = this.getAiMissingItems(ai, customer);
+          const heldMatches = undelivered.length - missing.length;
+          const stillNeededOffBar = missing.filter((productId) => {
+            const onBar = simBar.get(productId) ?? 0;
+            if (onBar > 0) {
+              simBar.set(productId, onBar - 1);
+              return false;
+            }
+            return true;
+          });
+          return { customer, missing, heldMatches, stillNeededOffBar };
+        })
+        .filter((entry) => entry.heldMatches > 0 && entry.stillNeededOffBar.length > 0)
+        .sort((a, b) => (a.stillNeededOffBar.length - b.stillNeededOffBar.length) || (b.customer.wait - a.customer.wait));
+
+      const target = partialCandidates[0];
+      if (!target) {
+        ai.bubble.setVisible(false);
+        return;
+      }
+      claimedCustomers.add(target.customer);
+      const counts = new Map();
+      target.stillNeededOffBar.forEach((productId) => {
+        counts.set(productId, (counts.get(productId) ?? 0) + 1);
+      });
+      const parts = Array.from(counts.entries()).map(([productId, qty]) => {
+        const label = this.formatAiItemName(productId);
+        return qty > 1 ? `${qty}x ${label}` : `een ${label}`;
+      });
+      const listText = parts.length <= 2
+        ? parts.join(" & ")
+        : `${parts[0]} +${target.stillNeededOffBar.length - 1}`;
+      ai.bubble.setText(`Mag ik nog ${listText} voor Lid ${target.customer.index + 1}?`);
+      ai.bubble.setVisible(true);
+      this.drawAiGroupieVisuals(ai);
     });
-    const parts = Array.from(counts.entries()).map(([productId, qty]) => {
-      const label = this.formatAiItemName(productId);
-      return qty > 1 ? `${qty}x ${label}` : `een ${label}`;
-    });
-    const listText = parts.length <= 2
-      ? parts.join(" & ")
-      : `${parts[0]} +${target.stillNeededOffBar.length - 1}`;
-    ai.bubble.setText(`Mag ik nog ${listText} voor Lid ${target.customer.index + 1}?`);
-    ai.bubble.setVisible(true);
-    this.drawAiGroupieVisuals();
   }
 
-  pickAiGroupieTask() {
-    const ai = this.aiGroupie;
+  pickAiGroupieTask(ai) {
     if (!ai) return null;
+    const aiSpoil = this.groupieStats?.spoilSeconds ?? 20;
+    const aiTrayCap = this.groupieStats?.trayCapacity ?? 12;
+    const aiHandCap = this.groupieStats?.handCapacity ?? 1;
 
-    const hasSpoiled = this.trayItems.some((entry) => entry.stale || (entry.age ?? 0) >= this.spoilSeconds);
+    const others = (this.aiGroupies ?? []).filter((other) => other !== ai && other.task);
+    const claimedStocks = new Set(others.filter((o) => o.task.type === "pickupBar").map((o) => o.task.stock));
+    const claimedAccepts = new Set(others.filter((o) => o.task.type === "acceptOrder").map((o) => o.task.customer));
+    const claimedServes = new Set(others.filter((o) => o.task.type === "serveCustomer").map((o) => o.task.customer));
+
+    const hasSpoiled = ai.trayItems.some((entry) => entry.stale || (entry.age ?? 0) >= aiSpoil);
     if (hasSpoiled) {
       const bin = this.stations.find((station) => station.type === "bin");
       if (bin) {
@@ -1305,7 +1447,9 @@ export class PubScene extends Phaser.Scene {
       .sort((a, b) => b.wait - a.wait);
 
     const urgentComplete = acceptedCustomers.find((customer) =>
-      customer.wait >= this.level.angerThreshold * 0.68 && this.aiCanCompleteOrder(customer)
+      !claimedServes.has(customer)
+      && customer.wait >= this.level.angerThreshold * 0.68
+      && this.aiCanCompleteOrder(ai, customer)
     );
     if (urgentComplete) {
       const reach = this.findAiStandSpot(urgentComplete.grid.col, urgentComplete.grid.row, ai.grid);
@@ -1315,7 +1459,7 @@ export class PubScene extends Phaser.Scene {
     const neededCounts = new Map();
     const minMissingByProduct = new Map();
     acceptedCustomers.forEach((customer) => {
-      const missing = this.getAiMissingItems(customer);
+      const missing = this.getAiMissingItems(ai, customer);
       missing.forEach((productId) => {
         const prev = minMissingByProduct.get(productId);
         if (prev === undefined || missing.length < prev) minMissingByProduct.set(productId, missing.length);
@@ -1326,21 +1470,29 @@ export class PubScene extends Phaser.Scene {
     });
 
     const carriedDrinkCounts = new Map();
-    this.trayItems.forEach((entry) => {
-      if (!entry.stale && (entry.age ?? 0) < this.spoilSeconds) {
+    ai.trayItems.forEach((entry) => {
+      if (!entry.stale && (entry.age ?? 0) < aiSpoil) {
         carriedDrinkCounts.set(entry.productId, (carriedDrinkCounts.get(entry.productId) ?? 0) + 1);
       }
+    });
+    const carriedSnackCounts = new Map();
+    ai.handSnacks.forEach((snack) => {
+      carriedSnackCounts.set(snack.productId, (carriedSnackCounts.get(snack.productId) ?? 0) + 1);
     });
 
     const barChoices = this.barStocks
       .filter((stock) => {
+        if (claimedStocks.has(stock)) return false;
         const item = stock.item;
         if (!item) return false;
         if (item.kind === "snack") {
-          return !ai.handSnack && (neededCounts.get(item.productId) ?? 0) > 0;
+          if (ai.handSnacks.length >= aiHandCap) return false;
+          const needed = neededCounts.get(item.productId) ?? 0;
+          const carried = carriedSnackCounts.get(item.productId) ?? 0;
+          return needed > carried;
         }
         if (item.stale || (item.age ?? 0) >= this.spoilSeconds) return false;
-        if (this.trayItems.length >= this.trayCapacity) return false;
+        if (ai.trayItems.length >= aiTrayCap) return false;
         const needed = neededCounts.get(item.productId) ?? 0;
         const carried = carriedDrinkCounts.get(item.productId) ?? 0;
         return needed > carried;
@@ -1358,25 +1510,25 @@ export class PubScene extends Phaser.Scene {
       if (reach) return { type: "pickupBar", stock, ...reach };
     }
 
-    const completeCustomer = acceptedCustomers.find((customer) => this.aiCanCompleteOrder(customer));
+    const completeCustomer = acceptedCustomers.find((customer) =>
+      !claimedServes.has(customer) && this.aiCanCompleteOrder(ai, customer)
+    );
     if (completeCustomer) {
       const reach = this.findAiStandSpot(completeCustomer.grid.col, completeCustomer.grid.row, ai.grid);
       if (reach) return { type: "serveCustomer", customer: completeCustomer, ...reach };
     }
 
-    // Safety fallbacks so Groupie never deadlocks when carrying partial items that cannot be completed right away:
-    // (1) customer ordered 2+ snacks while Groupie can only hold 1 snack, (2) tray completely full, or (3) a drink is about to spoil.
-    const trayFull = this.trayItems.length >= this.trayCapacity;
-    const nearSpoil = this.trayItems.some((entry) => !entry.stale && (entry.age ?? 0) >= this.spoilSeconds * 0.85);
+    const trayFull = ai.trayItems.length >= aiTrayCap;
+    const nearSpoil = ai.trayItems.some((entry) => !entry.stale && (entry.age ?? 0) >= aiSpoil * 0.85);
     const partialFallbackCustomer = acceptedCustomers.find((customer) => {
-      if (!this.aiHasNeededMatchFor(customer)) return false;
-      const missing = this.getAiMissingItems(customer);
-      const blockedBySingleSnack = Boolean(
-        ai.handSnack
-        && customer.order.items.some((item) => !item.delivered && item.productId === ai.handSnack.productId)
+      if (claimedServes.has(customer) || !this.aiHasNeededMatchFor(ai, customer)) return false;
+      const missing = this.getAiMissingItems(ai, customer);
+      const blockedBySnacks = Boolean(
+        ai.handSnacks.length >= aiHandCap
+        && customer.order.items.some((item) => !item.delivered && ai.handSnacks.some((s) => s.productId === item.productId))
         && missing.some((productId) => PRODUCTS[productId].kind === "snack")
       );
-      return blockedBySingleSnack || trayFull || nearSpoil;
+      return blockedBySnacks || trayFull || nearSpoil;
     });
     if (partialFallbackCustomer) {
       const reach = this.findAiStandSpot(partialFallbackCustomer.grid.col, partialFallbackCustomer.grid.row, ai.grid);
@@ -1384,8 +1536,9 @@ export class PubScene extends Phaser.Scene {
     }
 
     const unaccepted = this.customers
-      .filter((customer) => customer.arrived && customer.order && !customer.accepted)
-      .sort((a, b) => (Math.abs(a.col - ai.grid.col) + Math.abs(a.row - ai.grid.row)) - (Math.abs(b.col - ai.grid.col) + Math.abs(b.row - ai.grid.row)));
+      .filter((customer) => customer.arrived && customer.order && !customer.accepted && !claimedAccepts.has(customer))
+      .sort((a, b) => (Math.abs(a.grid.col - ai.grid.col) + Math.abs(a.grid.row - ai.grid.row))
+        - (Math.abs(b.grid.col - ai.grid.col) + Math.abs(b.grid.row - ai.grid.row)));
 
     for (const customer of unaccepted) {
       const reach = this.findAiStandSpot(customer.grid.col, customer.grid.row, ai.grid);
@@ -1401,53 +1554,58 @@ export class PubScene extends Phaser.Scene {
     return null;
   }
 
-  isAiTaskStillValid(task) {
-    if (!task) return false;
+  isAiTaskStillValid(ai, task) {
+    if (!ai || !task) return false;
+    const aiSpoil = this.groupieStats?.spoilSeconds ?? 20;
+    const aiTrayCap = this.groupieStats?.trayCapacity ?? 12;
+    const aiHandCap = this.groupieStats?.handCapacity ?? 1;
     if (task.type === "discardSpoiled") {
-      return this.trayItems.some((entry) => entry.stale || (entry.age ?? 0) >= this.spoilSeconds);
+      return ai.trayItems.some((entry) => entry.stale || (entry.age ?? 0) >= aiSpoil);
     }
     if (task.type === "pickupBar") {
       const item = task.stock?.item;
       if (!item) return false;
-      if (item.kind === "snack") return !this.aiGroupie?.handSnack;
-      return !item.stale && (item.age ?? 0) < this.spoilSeconds && this.trayItems.length < this.trayCapacity;
+      if (item.kind === "snack") return ai.handSnacks.length < aiHandCap;
+      return !item.stale && (item.age ?? 0) < this.spoilSeconds && ai.trayItems.length < aiTrayCap;
     }
     if (task.type === "acceptOrder") {
       return Boolean(task.customer?.arrived && task.customer.order && !task.customer.accepted);
     }
     if (task.type === "serveCustomer") {
-      return this.aiHasNeededMatchFor(task.customer);
+      return this.aiHasNeededMatchFor(ai, task.customer);
     }
     if (task.type === "standby") return true;
     return false;
   }
 
-  executeAiTask(task) {
-    const ai = this.aiGroupie;
+  executeAiTask(ai, task) {
     if (!ai || !task) return;
+    const aiSpoil = this.groupieStats?.spoilSeconds ?? 20;
+    const aiTrayCap = this.groupieStats?.trayCapacity ?? 12;
+    const aiHandCap = this.groupieStats?.handCapacity ?? 1;
+    const aiLabel = (this.aiGroupies?.length ?? 1) > 1 ? `Groupie ${ai.index + 1}` : "Groupie";
+
     if (task.type === "discardSpoiled") {
-      const before = this.trayItems.length;
-      this.trayItems = this.trayItems.filter((item) => !item.stale && (item.age ?? 0) < this.spoilSeconds);
-      if (this.trayItems.length !== before) {
+      const before = ai.trayItems.length;
+      ai.trayItems = ai.trayItems.filter((item) => !item.stale && (item.age ?? 0) < aiSpoil);
+      if (ai.trayItems.length !== before) {
         soundEffects.playBin();
-        this.updateTrayVisuals();
-        this.say("Je Groupie heeft bedorven bier in de prullenbak gegooid.");
+        this.say(`${aiLabel} heeft bedorven bier in de prullenbak gegooid.`);
       }
     } else if (task.type === "pickupBar") {
       const stock = task.stock;
       const item = stock?.item;
       if (item) {
-        if (item.kind === "snack" && !ai.handSnack) {
-          ai.handSnack = item;
+        if (item.kind === "snack" && ai.handSnacks.length < aiHandCap) {
+          ai.handSnacks.push(item);
           stock.item = null;
           soundEffects.playPop();
           this.updateBarStockVisuals();
-        } else if (item.kind === "drink" && !item.stale && (item.age ?? 0) < this.spoilSeconds && this.trayItems.length < this.trayCapacity) {
-          this.trayItems.push(item);
+        } else if (item.kind === "drink" && !item.stale && (item.age ?? 0) < this.spoilSeconds && ai.trayItems.length < aiTrayCap) {
+          ai.trayItems.push(item);
           stock.item = null;
           soundEffects.playPop();
           this.updateBarStockVisuals();
-          this.updateTrayVisuals();
         }
       }
     } else if (task.type === "acceptOrder") {
@@ -1457,7 +1615,7 @@ export class PubScene extends Phaser.Scene {
         customer.wait = 0;
         soundEffects.playOrderBell();
         this.refreshBubble(customer);
-        this.say(`Groupie nam de bon van Lid ${customer.index + 1} op.`, "success");
+        this.say(`${aiLabel} nam de bon van Lid ${customer.index + 1} op.`, "success");
       }
     } else if (task.type === "serveCustomer") {
       const customer = task.customer;
@@ -1466,19 +1624,20 @@ export class PubScene extends Phaser.Scene {
         for (const item of customer.order.items) {
           if (item.delivered) continue;
           if (PRODUCTS[item.productId].kind === "snack") {
-            if (ai.handSnack?.productId === item.productId) {
-              ai.handSnack = null;
+            const snackIdx = ai.handSnacks.findIndex((snack) => snack.productId === item.productId);
+            if (snackIdx !== -1) {
+              ai.handSnacks.splice(snackIdx, 1);
               item.prepared = true;
               item.delivered = true;
               servedCount += 1;
             }
             continue;
           }
-          const idx = this.trayItems.findIndex((entry) =>
-            entry.productId === item.productId && !entry.stale && (entry.age ?? 0) < this.spoilSeconds
+          const idx = ai.trayItems.findIndex((entry) =>
+            entry.productId === item.productId && !entry.stale && (entry.age ?? 0) < aiSpoil
           );
           if (idx !== -1) {
-            this.trayItems.splice(idx, 1);
+            ai.trayItems.splice(idx, 1);
             item.prepared = true;
             item.delivered = true;
             customer.drinksServed += 1;
@@ -1496,47 +1655,67 @@ export class PubScene extends Phaser.Scene {
         if (servedCount > 0) {
           soundEffects.playServe();
           this.spawnSparkles(customer.character.container.x, customer.character.container.y - 44, 5, 0xa8d58a);
-          this.updateTrayVisuals();
           if (customer.order.items.every((item) => item.delivered)) {
             this.finishOrder(customer);
           } else {
             this.refreshBubble(customer);
-            this.say(`Groupie serveerde ${servedCount}x bij Lid ${customer.index + 1}.`, "success");
+            this.say(`${aiLabel} serveerde ${servedCount}x bij Lid ${customer.index + 1}.`, "success");
           }
         }
       }
     }
     ai.task = null;
     ai.walkPath = [];
-    ai.cooldown = 0.08;
-    this.drawAiGroupieVisuals();
+    ai.cooldown = Math.max(0.02, (this.groupieStats?.actionCooldown ?? 0.25) * 0.4);
+    this.drawAiGroupieVisuals(ai);
   }
 
-  updateAiGroupie(seconds) {
-    const ai = this.aiGroupie;
+  updateAiGroupies(seconds) {
+    (this.aiGroupies ?? []).forEach((ai) => {
+      this.updateAiGroupie(ai, seconds);
+    });
+    this.updateAiRequestBubbles();
+  }
+
+  updateAiGroupie(ai, seconds) {
     if (!ai) return;
-    if (ai.task && !this.isAiTaskStillValid(ai.task)) {
+    if (ai.sprintRemaining > 0) {
+      ai.sprintRemaining = Math.max(0, ai.sprintRemaining - seconds);
+    } else {
+      ai.sprintCooldownRemaining = Math.max(0, (ai.sprintCooldownRemaining ?? 0) - seconds);
+    }
+
+    if (ai.task && !this.isAiTaskStillValid(ai, ai.task)) {
       ai.task = null;
       ai.walkPath = [];
     }
     ai.cooldown = Math.max(0, ai.cooldown - seconds);
+    const taskPause = this.groupieStats?.actionCooldown ?? 0.25;
     if (!ai.task && ai.cooldown <= 0) {
-      ai.task = this.pickAiGroupieTask();
+      ai.task = this.pickAiGroupieTask(ai);
       ai.walkPath = ai.task?.path ? [...ai.task.path] : [];
-      ai.cooldown = ai.task ? 0 : 0.3;
+      ai.cooldown = ai.task ? 0 : Math.max(0.08, taskPause);
     } else if (ai.task?.type === "standby" && ai.cooldown <= 0) {
-      const realTask = this.pickAiGroupieTask();
+      const realTask = this.pickAiGroupieTask(ai);
       if (realTask && realTask.type !== "standby") {
         ai.task = realTask;
         ai.walkPath = [...realTask.path];
       } else {
-        ai.cooldown = 0.35;
+        ai.cooldown = Math.max(0.1, taskPause + 0.1);
       }
     }
 
-    this.updateAiRequestBubble();
-
     if (ai.task && ai.walkPath.length > 0) {
+      if (this.groupieStats?.sprintUnlocked
+        && ai.task.type !== "standby"
+        && ai.walkPath.length >= 3
+        && ai.sprintRemaining <= 0
+        && ai.sprintCooldownRemaining <= 0) {
+        ai.sprintRemaining = this.sprintDuration;
+        ai.sprintCooldownRemaining = this.groupieStats.sprintCooldown ?? 8.9;
+        ai.sprintDustTimer = 0;
+        this.spawnSparkles(ai.character.container.x, ai.character.container.y + 8, 4, 0xf4c655);
+      }
       const target = ai.walkPath[0];
       const dc = target.col - ai.grid.col;
       const dr = target.row - ai.grid.row;
@@ -1546,7 +1725,8 @@ export class PubScene extends Phaser.Scene {
         ai.character.setDirection(dr < 0 ? "back" : "front");
       }
       const distance = Math.hypot(dc, dr);
-      const speed = Math.max(2.6, this.moveSpeed * 0.95);
+      const baseSpeed = Math.max(2.6, (this.groupieStats?.moveSpeed ?? 2.8) * 0.95);
+      const speed = baseSpeed * (ai.sprintRemaining > 0 ? this.sprintMultiplier : 1);
       const step = speed * seconds;
       if (distance <= step) {
         ai.grid.col = target.col;
@@ -1557,27 +1737,44 @@ export class PubScene extends Phaser.Scene {
         ai.grid.row += (dr / distance) * step;
       }
       this.placeCharacter(ai.character, ai.grid);
-      ai.character.container.y += Math.sin(this.elapsed * 16) * 1.4;
+      ai.character.container.y += Math.sin(this.elapsed * (ai.sprintRemaining > 0 ? 26 : 16)) * 1.4;
       ai.character.container.setDepth(500 + ai.character.container.y);
-      this.drawAiGroupieVisuals();
+      if (ai.sprintRemaining > 0) {
+        ai.sprintDustTimer = (ai.sprintDustTimer ?? 0) + seconds;
+        if (ai.sprintDustTimer >= 0.07) {
+          ai.sprintDustTimer = 0;
+          this.spawnParticle(
+            ai.character.container.x + Phaser.Math.FloatBetween(-6, 6),
+            ai.character.container.y + 8,
+            0,
+            -8,
+            0xf4c655,
+            2.4,
+            0.25
+          );
+        }
+      }
+      this.drawAiGroupieVisuals(ai);
       return;
     }
 
     if (ai.task && ai.walkPath.length === 0) {
-      this.executeAiTask(ai.task);
-      this.updateAiRequestBubble();
+      this.executeAiTask(ai, ai.task);
       return;
     }
 
-    this.updateAiRequestBubble();
     ai.character.setDirection("front");
     this.placeCharacter(ai.character, ai.grid);
-    this.drawAiGroupieVisuals();
+    this.drawAiGroupieVisuals(ai);
   }
 
   findAvailableCustomerSpot(preferredSpot, usedCells) {
+    const tapAccessTiles = this.getTapAccessTiles();
+    const bartenderTiles = this.getBartenderTiles();
     const roundedKey = `${Math.round(preferredSpot.col)},${Math.round(preferredSpot.row)}`;
-    if (!this.getBlocked(preferredSpot.col, preferredSpot.row) && !usedCells.has(roundedKey)) {
+    if (!this.getBlocked(preferredSpot.col, preferredSpot.row)
+      && !bartenderTiles.has(roundedKey)
+      && !usedCells.has(roundedKey)) {
       usedCells.add(roundedKey);
       return { ...preferredSpot };
     }
@@ -1585,7 +1782,7 @@ export class PubScene extends Phaser.Scene {
     for (let row = 0; row < GRID.rows; row += 1) {
       for (let col = 0; col < GRID.columns; col += 1) {
         const key = `${col},${row}`;
-        if (this.solid.has(key) || usedCells.has(key)) continue;
+        if (this.solid.has(key) || tapAccessTiles.has(key) || usedCells.has(key)) continue;
         const openNeighbors = [[1, 0], [-1, 0], [0, 1], [0, -1]]
           .filter(([dc, dr]) => {
             const nc = col + dc;
@@ -1594,10 +1791,12 @@ export class PubScene extends Phaser.Scene {
           }).length;
         const distance = Math.hypot(col - preferredSpot.col, row - preferredSpot.row);
         const isEntry = col === Math.round(ENTRY_SPOT.col) && row === Math.round(ENTRY_SPOT.row);
-        candidates.push({ col, row, key, openNeighbors, distance, isEntry });
+        const inBartenderZone = bartenderTiles.has(key);
+        candidates.push({ col, row, key, openNeighbors, distance, isEntry, inBartenderZone });
       }
     }
     candidates.sort((a, b) => {
+      if (a.inBartenderZone !== b.inBartenderZone) return Number(a.inBartenderZone) - Number(b.inBartenderZone);
       if (a.isEntry !== b.isEntry) return Number(a.isEntry) - Number(b.isEntry);
       if ((a.openNeighbors === 0) !== (b.openNeighbors === 0)) return Number(a.openNeighbors === 0) - Number(b.openNeighbors === 0);
       return a.distance - b.distance;
@@ -1640,6 +1839,7 @@ export class PubScene extends Phaser.Scene {
       wait: 0,
       angryLine: ANGER_LINES[index % ANGER_LINES.length],
       angerSpoken: false,
+      pushedAngryTime: 0,
       chatLine: "",
       chatRemaining: 0,
       chatCooldown: Phaser.Math.FloatBetween(9, 18),
@@ -1724,13 +1924,17 @@ export class PubScene extends Phaser.Scene {
         ? 1
         : (x < GRID.originX ? -1 : 1);
     if (!customer.order && hasCustomChat) {
+      const angryNoOrder = (customer.pushedAngryTime ?? 0) > 0;
       customer.iconBubble.setVisible(false);
       customer.iconSignature = null;
       customer.bubble.setText(customer.chatLine);
-      customer.bubble.setColor("#263126");
-      customer.bubble.setBackgroundColor("#fff1d2");
+      customer.bubble.setColor(angryNoOrder ? "#fff3e0" : "#263126");
+      customer.bubble.setBackgroundColor(angryNoOrder ? "#8a3028" : "#fff1d2");
       customer.bubble.setVisible(true);
-      customer.bubble.setPosition(Phaser.Math.Clamp(x + outward * 82, 115, 1005), Phaser.Math.Clamp(y - 48, 92, 580));
+      customer.bubble.setPosition(
+        Phaser.Math.Clamp(x + outward * 82, this.isPhoneHud ? 148 : 115, this.isPhoneHud ? 972 : 1005),
+        Phaser.Math.Clamp(y - 48, this.isPhoneHud ? 116 : 92, this.isPhoneHud ? 556 : 580)
+      );
       return;
     }
     const names = customer.accepted ? customer.order.items.map((item) => PRODUCTS[item.productId].short).join(" + ") : "";
@@ -1739,11 +1943,11 @@ export class PubScene extends Phaser.Scene {
       this.drawThoughtIcons(customer);
       customer.iconSignature = signature;
     }
-    const angry = customer.wait > this.level.angerThreshold;
+    const angry = customer.wait > this.level.angerThreshold || (customer.pushedAngryTime ?? 0) > 0;
     const speaking = angry || hasCustomChat;
     customer.bubble.setText(hasCustomChat ? customer.chatLine : (angry ? customer.angryLine : ""));
-    customer.bubble.setColor(angry && !hasCustomChat ? "#fff3e0" : "#263126");
-    customer.bubble.setBackgroundColor(angry && !hasCustomChat ? "#8a3028" : "#fff1d2");
+    customer.bubble.setColor(angry ? "#fff3e0" : "#263126");
+    customer.bubble.setBackgroundColor(angry ? "#8a3028" : "#fff1d2");
     customer.bubble.setVisible(speaking);
     customer.iconBubble.setVisible(!customer.accepted && !customer.currentDrink && !customer.drinkQueue.length);
     customer.bubble.setPosition(
@@ -1910,6 +2114,35 @@ export class PubScene extends Phaser.Scene {
       fontFamily: UI_FONT, fontSize: "9px", fontStyle: "bold", color: "#f4c655", resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1006).setInteractive({ useHandCursor: true }).setVisible(this.tutorialActive);
     this.tutorialSkip.on("pointerdown", () => this.finishTutorial(false));
+
+    this.sprintHudButtons = [];
+    if (this.sprintUnlocked) {
+      if (this.playerCount === 2) {
+        [
+          { index: 0, x: 102, keyLabel: "L-SHIFT" },
+          { index: 1, x: 1018, keyLabel: "R-SHIFT" }
+        ].forEach(({ index, x, keyLabel }) => {
+          const btn = this.add.text(x, 678, `P${index + 1} SPRINT [${keyLabel}]`, {
+            fontFamily: UI_FONT, fontSize: "10.5px", fontStyle: "bold", color: "#f4c655",
+            backgroundColor: "#1b1411", padding: { x: 10, y: 7 }, resolution: TEXT_RES
+          }).setOrigin(0.5).setDepth(1002).setInteractive({ useHandCursor: true });
+          btn.on("pointerdown", () => {
+            if (!this.paused && !this.completed) this.triggerSprint(index);
+          });
+          this.sprintHudButtons[index] = { btn, keyLabel, prefix: `P${index + 1} ` };
+        });
+      } else {
+        const btn = this.add.text(1018, 678, "SPRINT [SHIFT]", {
+          fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#f4c655",
+          backgroundColor: "#1b1411", padding: { x: 12, y: 7 }, resolution: TEXT_RES
+        }).setOrigin(0.5).setDepth(1002).setInteractive({ useHandCursor: true });
+        btn.on("pointerdown", () => {
+          if (!this.paused && !this.completed) this.triggerSprint(0);
+        });
+        this.sprintHudButtons[0] = { btn, keyLabel: "SHIFT", prefix: "" };
+      }
+    }
+
     this.drawPuzzle();
     if (this.tutorialActive) this.setTutorialStep(0);
   }
@@ -2168,19 +2401,180 @@ export class PubScene extends Phaser.Scene {
     return best;
   }
 
+  getCustomerBlocked(col, row, fromCol, fromRow) {
+    for (const customer of this.customers) {
+      if (!customer.arrived) continue;
+      const nextDist = Math.hypot(col - customer.grid.col, row - customer.grid.row);
+      if (nextDist < 0.65) {
+        const currentDist = Math.hypot(fromCol - customer.grid.col, fromRow - customer.grid.row);
+        if (currentDist < 0.65 && nextDist >= currentDist - 0.001) continue;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  triggerSprint(playerIndex) {
+    if (!this.sprintUnlocked) return false;
+    const playerState = this.players[playerIndex];
+    if (!playerState || playerState.sprintRemaining > 0 || playerState.sprintCooldownRemaining > 0) return false;
+    playerState.sprintRemaining = this.sprintDuration;
+    playerState.sprintCooldownRemaining = this.sprintCooldown;
+    playerState.sprintDustTimer = 0;
+    soundEffects.playSprint();
+    this.spawnSparkles(playerState.character.container.x, playerState.character.container.y + 8, 5, 0xf4c655);
+    return true;
+  }
+
+  cancelCustomerCheers(customer) {
+    if (!customer.cheersMeeting && !customer.cheersInProgress) return;
+    const members = this.activeCheers?.members?.includes(customer)
+      ? this.activeCheers.members
+      : [customer, customer.cheersPartner].filter(Boolean);
+    members.forEach((member) => {
+      member.cheersInProgress = false;
+      member.cheersMeeting = false;
+      member.cheersPartner = null;
+      member.cheersSide = null;
+      member.walkPath = [];
+      member.character.setCheering(false, null);
+      member.character.setDirection("front");
+      this.refreshBubble(member);
+    });
+    if (this.activeCheers?.members?.includes(customer)) this.activeCheers = null;
+  }
+
+  pushNearbyCustomers(playerIndex) {
+    const playerState = this.players[playerIndex];
+    if (!playerState || playerState.pushCooldown > 0) return;
+    playerState.pushCooldown = 0.28;
+    const candidates = this.customers
+      .filter((customer) => customer.arrived)
+      .map((customer) => ({
+        customer,
+        dist: Math.hypot(customer.grid.col - playerState.grid.col, customer.grid.row - playerState.grid.row)
+      }))
+      .filter(({ dist }) => dist <= 1.65)
+      .sort((a, b) => a.dist - b.dist);
+    if (!candidates.length) {
+      this.say("Geen Lid dichtbij genoeg om weg te duwen.");
+      return;
+    }
+
+    const bartenderTiles = this.getBartenderTiles();
+    const facingVec = {
+      left: { col: -1, row: 0 },
+      right: { col: 1, row: 0 },
+      back: { col: 0, row: -1 },
+      front: { col: 0, row: 1 }
+    }[playerState.character.direction] ?? { col: 0, row: 1 };
+
+    const targets = candidates.filter(({ dist }, idx) => idx === 0 || dist <= 1.25).slice(0, 2);
+    let movedCount = 0;
+    targets.forEach(({ customer }) => {
+      const oldPos = this.project(customer.grid.col, customer.grid.row);
+      let dx = customer.grid.col - playerState.grid.col;
+      let dy = customer.grid.row - playerState.grid.row;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.08) {
+        dx = facingVec.col;
+        dy = facingVec.row;
+      } else {
+        dx /= len;
+        dy /= len;
+      }
+
+      const startCol = Math.round(customer.grid.col);
+      const startRow = Math.round(customer.grid.row);
+      const stepOptions = [];
+      for (let row = 0; row < GRID.rows; row += 1) {
+        for (let col = 0; col < GRID.columns; col += 1) {
+          if (col === startCol && row === startRow) continue;
+          const stepDist = Math.hypot(col - customer.grid.col, row - customer.grid.row);
+          if (stepDist > 2.25) continue;
+          const key = `${col},${row}`;
+          if (this.getBlocked(col, row) || bartenderTiles.has(key) || this.isCustomerCellOccupied(col, row, customer)) continue;
+          const moveX = (col - customer.grid.col) / Math.max(stepDist, 0.01);
+          const moveY = (row - customer.grid.row) / Math.max(stepDist, 0.01);
+          const alignment = moveX * dx + moveY * dy;
+          const awayFromPlayer = Math.hypot(col - playerState.grid.col, row - playerState.grid.row);
+          const score = alignment * 2.4 + (awayFromPlayer > 1.1 ? 0.6 : -0.8) - Math.abs(stepDist - 1.1) * 0.65;
+          stepOptions.push({ col, row, score });
+        }
+      }
+      stepOptions.sort((a, b) => b.score - a.score);
+      const dest = stepOptions.find((opt) => opt.score > -0.2);
+
+      this.cancelCustomerCheers(customer);
+      customer.walkPath = [];
+      customer.barApproach = false;
+
+      if (dest) {
+        customer.grid.col = dest.col;
+        customer.grid.row = dest.row;
+        const newPos = this.project(dest.col, dest.row);
+        this.placeCharacter(customer.character, customer.grid);
+        customer.character.container.x = oldPos.x;
+        this.tweens.add({
+          targets: customer.character.container,
+          x: newPos.x,
+          duration: 140,
+          ease: "Cubic.easeOut"
+        });
+        movedCount += 1;
+      }
+
+      customer.pushedAngryTime = Math.max(customer.pushedAngryTime ?? 0, 5.5);
+      customer.angerSpoken = true;
+      customer.chatLine = Phaser.Utils.Array.GetRandom(PUSH_ANGER_LINES);
+      customer.chatRemaining = 4.2;
+      if (customer.order) {
+        customer.wait = Math.min(this.level.moodThreshold + 12, customer.wait + 8);
+      }
+      this.refreshBubble(customer);
+      const popPos = this.project(customer.grid.col, customer.grid.row);
+      this.spawnSparkles(popPos.x, popPos.y - 26, 4, 0xff8b79);
+      this.spawnFloatingText(popPos.x, popPos.y - 62, "HEE!", "#ff8b79");
+    });
+
+    soundEffects.playPush();
+    this.say(
+      movedCount > 0
+        ? "Je hebt een Lid aan de kant geduwd! Pas op, ze worden boos."
+        : "Geen ruimte om opzij te duwen, maar het Lid is wel boos!",
+      "error"
+    );
+  }
+
   update(_time, delta) {
     if (this.completed) return;
     const seconds = delta / 1000;
     if (!this.paused) {
       this.elapsed += seconds;
-      this.players.forEach((_player, index) => {
+      this.players.forEach((player, index) => {
+        player.pushCooldown = Math.max(0, (player.pushCooldown ?? 0) - seconds);
+        if ((player.sprintRemaining ?? 0) > 0) {
+          player.sprintRemaining = Math.max(0, player.sprintRemaining - seconds);
+        } else {
+          player.sprintCooldownRemaining = Math.max(0, (player.sprintCooldownRemaining ?? 0) - seconds);
+        }
+        if (this.sprintUnlocked) {
+          const wantsSprint = this.playerCount === 1
+            ? (this.shiftJustPressed.left || this.shiftJustPressed.right || this.shiftHeld.left || this.shiftHeld.right)
+            : index === 0
+              ? (this.shiftJustPressed.left || this.shiftHeld.left)
+              : (this.shiftJustPressed.right || this.shiftHeld.right);
+          if (wantsSprint) this.triggerSprint(index);
+        }
         this.activePlayerIndex = index;
         this.updateMovement(seconds, index);
       });
+      this.shiftJustPressed.left = false;
+      this.shiftJustPressed.right = false;
       this.updateTrayFreshness(seconds);
       this.updateBarFreshness(seconds);
       this.updateOrders(seconds);
-      if (this.isSjaars) this.updateAiGroupie(seconds);
+      if (this.isSjaars) this.updateAiGroupies(seconds);
       this.players.forEach((_player, index) => {
         this.activePlayerIndex = index;
         this.updatePour(seconds);
@@ -2194,6 +2588,7 @@ export class PubScene extends Phaser.Scene {
       this.players.forEach((_player, index) => {
         this.activePlayerIndex = index;
         if (Phaser.Input.Keyboard.JustDown(index === 0 ? this.spaceKey : this.enterKey)) this.interact();
+        if (Phaser.Input.Keyboard.JustDown(index === 0 ? this.pushKeyP1 : this.pushKeyP2)) this.pushNearbyCustomers(index);
         this.drawHeldItem();
       });
     }
@@ -2202,6 +2597,7 @@ export class PubScene extends Phaser.Scene {
   }
 
   updateMovement(seconds, playerIndex) {
+    const playerState = this.players[playerIndex];
     const useWasd = playerIndex === 0;
     const useCursors = this.playerCount === 1 || playerIndex === 1;
     let screenX = playerIndex === 0 ? this.virtualStick.x : 0;
@@ -2218,40 +2614,62 @@ export class PubScene extends Phaser.Scene {
     let dr = screenY;
     if (!dc && !dr) return;
     const magnitude = Math.hypot(dc, dr);
-    dc = dc / magnitude * this.moveSpeed * seconds;
-    dr = dr / magnitude * this.moveSpeed * seconds;
+    const speedMult = playerState.sprintRemaining > 0 ? this.sprintMultiplier : 1;
+    dc = dc / magnitude * this.moveSpeed * speedMult * seconds;
+    dr = dr / magnitude * this.moveSpeed * speedMult * seconds;
     const nextCol = Phaser.Math.Clamp(this.playerGrid.col + dc, -0.08, GRID.columns - 0.92);
     const nextRow = Phaser.Math.Clamp(this.playerGrid.row + dr, 0.15, GRID.rows - 0.62);
-    if (!this.getBlocked(nextCol, this.playerGrid.row)) {
+    if (!this.getBlocked(nextCol, this.playerGrid.row) && !this.getCustomerBlocked(nextCol, this.playerGrid.row, this.playerGrid.col, this.playerGrid.row)) {
       this.playerGrid.col = nextCol;
     } else if (dc !== 0) {
       const snappedCol = this.findNearestEdgeCol(this.playerGrid.col, nextCol, this.playerGrid.row);
-      if (snappedCol !== null && !this.getBlocked(snappedCol, this.playerGrid.row)) this.playerGrid.col = snappedCol;
+      if (snappedCol !== null && !this.getBlocked(snappedCol, this.playerGrid.row)
+        && !this.getCustomerBlocked(snappedCol, this.playerGrid.row, this.playerGrid.col, this.playerGrid.row)) {
+        this.playerGrid.col = snappedCol;
+      }
     }
-    if (!this.getBlocked(this.playerGrid.col, nextRow)) {
+    if (!this.getBlocked(this.playerGrid.col, nextRow) && !this.getCustomerBlocked(this.playerGrid.col, nextRow, this.playerGrid.col, this.playerGrid.row)) {
       this.playerGrid.row = nextRow;
     } else if (dr !== 0) {
       const snappedRow = this.findNearestEdgeRow(this.playerGrid.col, this.playerGrid.row, nextRow);
-      if (snappedRow !== null && !this.getBlocked(this.playerGrid.col, snappedRow)) this.playerGrid.row = snappedRow;
+      if (snappedRow !== null && !this.getBlocked(this.playerGrid.col, snappedRow)
+        && !this.getCustomerBlocked(this.playerGrid.col, snappedRow, this.playerGrid.col, this.playerGrid.row)) {
+        this.playerGrid.row = snappedRow;
+      }
     }
     if (Math.abs(screenX) > Math.abs(screenY)) this.player.setDirection(screenX < 0 ? "left" : "right");
     else this.player.setDirection(screenY < 0 ? "back" : "front");
     this.placeCharacter(this.player, this.playerGrid);
-    this.player.container.y += Math.sin(this.elapsed * 16) * 1.4;
+    this.player.container.y += Math.sin(this.elapsed * (playerState.sprintRemaining > 0 ? 26 : 16)) * 1.4;
     this.player.container.setDepth(500 + this.player.container.y);
+    if (playerState.sprintRemaining > 0) {
+      playerState.sprintDustTimer = (playerState.sprintDustTimer ?? 0) + seconds;
+      if (playerState.sprintDustTimer >= 0.07) {
+        playerState.sprintDustTimer = 0;
+        this.spawnParticle(
+          this.player.container.x + Phaser.Math.FloatBetween(-7, 7),
+          this.player.container.y + 8,
+          -screenX * 16,
+          -screenY * 10 - 6,
+          0xf4c655,
+          2.6,
+          0.26
+        );
+      }
+    }
   }
 
   updateWorldDepths() {
     this.players.forEach((player) => {
       player.character.container.setDepth(500 + player.character.container.y);
     });
-    if (this.aiGroupie) {
-      const depth = 500 + this.aiGroupie.character.container.y;
-      this.aiGroupie.character.container.setDepth(depth);
-      this.aiGroupie.heldGraphic.setDepth(depth + 1);
-      this.aiGroupie.label.setDepth(depth + 2);
-      this.aiGroupie.bubble?.setDepth(depth + 3);
-    }
+    (this.aiGroupies ?? []).forEach((ai) => {
+      const depth = 500 + ai.character.container.y;
+      ai.character.container.setDepth(depth);
+      ai.heldGraphic.setDepth(depth + 1);
+      ai.label.setDepth(depth + 2);
+      ai.bubble?.setDepth(depth + 3);
+    });
     this.customers.forEach((customer) => {
       if (!customer.arrived && !customer.arriving) return;
       const depth = 500 + customer.character.container.y;
@@ -2262,21 +2680,43 @@ export class PubScene extends Phaser.Scene {
   }
 
   updateTrayFreshness(seconds) {
-    let changed = false;
     let newlySpoiled = false;
-    this.trayItems.forEach((item) => {
-      if (item.stale) return;
-      item.age = (item.age ?? 0) + seconds;
-      if (item.age >= this.spoilSeconds) {
-        item.stale = true;
-        changed = true;
-        newlySpoiled = true;
-      }
-    });
-    if (changed || this.trayItems.length) this.updateTrayVisuals();
+    if (this.isSjaars) {
+      const aiSpoil = this.groupieStats?.spoilSeconds ?? 20;
+      (this.aiGroupies ?? []).forEach((ai) => {
+        let aiChanged = false;
+        ai.trayItems.forEach((item) => {
+          if (item.stale) return;
+          item.age = (item.age ?? 0) + seconds;
+          if (item.age >= aiSpoil) {
+            item.stale = true;
+            aiChanged = true;
+            newlySpoiled = true;
+          }
+        });
+        if (aiChanged || ai.trayItems.length) this.drawAiGroupieVisuals(ai);
+      });
+    } else {
+      let changed = false;
+      this.trayItems.forEach((item) => {
+        if (item.stale) return;
+        item.age = (item.age ?? 0) + seconds;
+        if (item.age >= this.spoilSeconds) {
+          item.stale = true;
+          changed = true;
+          newlySpoiled = true;
+        }
+      });
+      if (changed || this.trayItems.length) this.updateTrayVisuals();
+    }
     if (newlySpoiled) {
       soundEffects.playError();
-      this.say("Er is een biertje op het blad bedorven! Gooi het in de prullenbak.", "error");
+      this.say(
+        this.isSjaars
+          ? "Er is een biertje op het Groupie-blad bedorven!"
+          : "Er is een biertje op het blad bedorven! Gooi het in de prullenbak.",
+        "error"
+      );
     }
   }
 
@@ -2284,7 +2724,9 @@ export class PubScene extends Phaser.Scene {
     let visualChanged = false;
     let handSpoiledProduct = null;
     const storedDrinks = this.barStocks.map((stock) => stock.item?.kind === "drink" ? stock.item : null);
-    const carriedDrinks = this.players.map((player) => player.handItem?.kind === "drink" ? player.handItem : null);
+    const carriedDrinks = this.players.flatMap((player) =>
+      player.handItems.filter((item) => item?.kind === "drink")
+    );
     [...storedDrinks, ...carriedDrinks].forEach((item) => {
       if (!item || item.stale) return;
       item.age = (item.age ?? 0) + seconds;
@@ -2304,6 +2746,7 @@ export class PubScene extends Phaser.Scene {
   updateOrders(seconds) {
     this.customers.forEach((customer) => {
       if (!customer.arrived) return;
+      customer.pushedAngryTime = Math.max(0, (customer.pushedAngryTime ?? 0) - seconds);
       this.updateMemberDrink(customer, seconds);
       this.updateCustomerChatter(customer, seconds);
       if (!customer.order) {
@@ -2394,6 +2837,7 @@ export class PubScene extends Phaser.Scene {
 
   startBarOrder(customer) {
     const start = { col: Math.round(customer.grid.col), row: Math.round(customer.grid.row) };
+    const bartenderTiles = this.getBartenderTiles();
     const candidateMap = new Map();
     const counters = this.layout.counters.length ? this.layout.counters : this.stations;
     counters.forEach(({ col, row }) => {
@@ -2402,7 +2846,7 @@ export class PubScene extends Phaser.Scene {
         const nextRow = row + dr;
         const key = `${nextCol},${nextRow}`;
         if (nextCol < 0 || nextCol >= GRID.columns || nextRow < 0 || nextRow >= GRID.rows) return;
-        if (this.getBlocked(nextCol, nextRow) || candidateMap.has(key)) return;
+        if (this.getBlocked(nextCol, nextRow) || bartenderTiles.has(key) || candidateMap.has(key)) return;
         candidateMap.set(key, { col: nextCol, row: nextRow });
       });
     });
@@ -2421,10 +2865,11 @@ export class PubScene extends Phaser.Scene {
 
   startCustomerWander(customer) {
     const start = { col: Math.round(customer.grid.col), row: Math.round(customer.grid.row) };
+    const bartenderTiles = this.getBartenderTiles();
     const destinations = [];
     for (let row = 0; row < GRID.rows; row += 1) {
       for (let col = 0; col < GRID.columns; col += 1) {
-        if (!this.getBlocked(col, row) && !this.isCustomerCellOccupied(col, row, customer)
+        if (!this.getBlocked(col, row) && !bartenderTiles.has(`${col},${row}`) && !this.isCustomerCellOccupied(col, row, customer)
           && (col !== start.col || row !== start.row)) destinations.push({ col, row });
       }
     }
@@ -2442,6 +2887,8 @@ export class PubScene extends Phaser.Scene {
     const keyOf = (point) => `${point.col},${point.row}`;
     const startKey = keyOf(start);
     const destinationKey = keyOf(destination);
+    const bartenderTiles = this.getBartenderTiles();
+    if (bartenderTiles.has(destinationKey)) return [];
     const queue = [start];
     const previous = new Map([[startKey, null]]);
     for (let index = 0; index < queue.length; index += 1) {
@@ -2451,7 +2898,8 @@ export class PubScene extends Phaser.Scene {
         const next = { col: current.col + dc, row: current.row + dr };
         const key = keyOf(next);
         if (next.col < 0 || next.col >= GRID.columns || next.row < 0 || next.row >= GRID.rows) continue;
-        if (this.getBlocked(next.col, next.row) || this.isCustomerCellOccupied(next.col, next.row, movingCustomer) || previous.has(key)) continue;
+        if (this.getBlocked(next.col, next.row) || (key !== startKey && bartenderTiles.has(key))
+          || this.isCustomerCellOccupied(next.col, next.row, movingCustomer) || previous.has(key)) continue;
         previous.set(key, keyOf(current));
         queue.push(next);
       }
@@ -2539,10 +2987,12 @@ export class PubScene extends Phaser.Scene {
   findCheersMeetingSpots(first, second) {
     const firstStart = { col: Math.round(first.grid.col), row: Math.round(first.grid.row) };
     const secondStart = { col: Math.round(second.grid.col), row: Math.round(second.grid.row) };
+    const bartenderTiles = this.getBartenderTiles();
     const pairs = [];
     for (let row = 0; row < GRID.rows; row += 1) {
       for (let col = 0; col < GRID.columns - 1; col += 1) {
         if (this.getBlocked(col, row) || this.getBlocked(col + 1, row)) continue;
+        if (bartenderTiles.has(`${col},${row}`) || bartenderTiles.has(`${col + 1},${row}`)) continue;
         if (this.isCustomerCellOccupied(col, row, first) || this.isCustomerCellOccupied(col + 1, row, second)) continue;
         const dist = Math.hypot(col - firstStart.col, row - firstStart.row)
           + Math.hypot(col + 1 - secondStart.col, row - secondStart.row);
@@ -2753,30 +3203,36 @@ export class PubScene extends Phaser.Scene {
   }
 
   updatePour(seconds) {
-    if (this.handItem?.kind !== "pouring") return;
-    const station = this.handItem.station;
+    const pouringIndex = this.handItems.findIndex((item) => item.kind === "pouring");
+    if (pouringIndex === -1) return;
+    const item = this.handItems[pouringIndex];
+    const station = item.station;
     if (station) {
       const distance = Math.abs(station.col - this.playerGrid.col) + Math.abs(station.row - this.playerGrid.row);
       if (distance >= 1.55 || !this.isStationAccessible(station)) {
-        const partialFill = Phaser.Math.Clamp(Math.max(0.15, this.handItem.fill), 0.15, 0.92);
-        this.handItem = {
+        const partialFill = Phaser.Math.Clamp(Math.max(0.15, item.fill), 0.15, 0.92);
+        this.handItems[pouringIndex] = {
           kind: "partialDrink",
-          productId: this.handItem.productId,
+          productId: item.productId,
           fill: partialFill,
-          onTray: this.handItem.onTray
+          onTray: item.onTray
         };
         soundEffects.playError();
         this.say("Je bent weggelopen! Het glas is halfvol. Tap hem bij of gooi hem weg.", "error");
         return;
       }
     }
-    this.handItem.elapsed += seconds;
-    this.handItem.fill = Math.min(1, this.handItem.elapsed / this.pourDuration);
-    soundEffects.playTapFizz(this.handItem.fill);
-    this.handItem.foamTimer = (this.handItem.foamTimer ?? 0) + seconds;
-    if (this.handItem.foamTimer >= 0.11) {
-      this.handItem.foamTimer = 0;
-      const offset = this.trayEquipped ? (this.player.direction === "left" ? 28 : -28) : (this.player.direction === "left" ? -18 : 18);
+    item.elapsed += seconds;
+    item.fill = Math.min(1, item.elapsed / this.pourDuration);
+    soundEffects.playTapFizz(item.fill);
+    item.foamTimer = (item.foamTimer ?? 0) + seconds;
+    const offset = this.handItems.length > 1
+      ? (pouringIndex === 0 ? -19 : 19)
+      : this.trayEquipped
+        ? (this.player.direction === "left" ? 28 : -28)
+        : (this.player.direction === "left" ? -18 : 18);
+    if (item.foamTimer >= 0.11) {
+      item.foamTimer = 0;
       this.spawnParticle(
         this.player.container.x + offset + Phaser.Math.FloatBetween(-6, 6),
         this.player.container.y - 32,
@@ -2787,20 +3243,19 @@ export class PubScene extends Phaser.Scene {
         0.38
       );
     }
-    if (this.handItem.fill < 1) return;
+    if (item.fill < 1) return;
     soundEffects.playTapComplete();
-    const productId = this.handItem.productId;
-    const offset = this.trayEquipped ? (this.player.direction === "left" ? 28 : -28) : (this.player.direction === "left" ? -18 : 18);
+    const productId = item.productId;
     this.spawnSparkles(this.player.container.x + offset, this.player.container.y - 32, 5, 0xfff3d9);
-    if (this.handItem.onTray) {
+    if (item.onTray) {
       this.trayItems.push({ productId, age: 0, stale: false });
-      this.handItem = null;
+      this.handItems.splice(pouringIndex, 1);
       this.updateTrayVisuals();
       this.say(`${PRODUCTS[productId].name} staat op het bierblad.`, "success");
       if (this.tutorialActive && this.tutorialStep === 1) this.setTutorialStep(2);
       return;
     }
-    this.handItem = { kind: "drink", productId, unassigned: true, age: 0, stale: false };
+    this.handItems[pouringIndex] = { kind: "drink", productId, unassigned: true, age: 0, stale: false };
     this.say(`${PRODUCTS[productId].name} is vol. Serveer bij een Lid of zet op de bar.`, "success");
     if (this.tutorialActive && this.tutorialStep === 1) this.setTutorialStep(2);
   }
@@ -2846,32 +3301,43 @@ export class PubScene extends Phaser.Scene {
       const trayX = this.player.container.x + (this.player.direction === "left" ? -5 : 5);
       this.drawBeerTray(g, trayX, this.player.container.y - 28, this.trayItems, 0.88);
     }
-    if (!this.handItem) {
+    if (!this.handItems.length) {
       g.setDepth(this.player.container.depth + 1);
       return;
     }
-    const offset = this.trayEquipped ? (this.player.direction === "left" ? 28 : -28) : (this.player.direction === "left" ? -18 : 18);
-    const x = this.player.container.x + offset;
-    const y = this.player.container.y - 18;
-    if (["glass", "pouring", "partialDrink", "drink"].includes(this.handItem.kind)) {
-      const fill = this.handItem.kind === "glass"
-        ? 0
-        : (this.handItem.kind === "pouring" || this.handItem.kind === "partialDrink")
-          ? this.handItem.fill
-          : 1;
-      this.drawGlass(g, x, y, this.handItem.productId, fill, 1.2);
-      if (this.handItem.kind === "pouring" || this.handItem.kind === "partialDrink") {
-        g.fillStyle(0x140e0d, 0.92);
-        g.fillRoundedRect(x - 13, y - 35, 26, 6, 2);
-        g.fillStyle(this.handItem.kind === "partialDrink" ? 0xff9f43 : 0xf4c655, 1);
-        g.fillRoundedRect(x - 12, y - 34, Math.max(2, 24 * fill), 4, 1.5);
-      } else if (this.handItem.kind === "drink") {
-        this.drawFreshnessBar(g, x - 11, y - 35, 22, this.handItem);
+    const items = this.handItems;
+    items.forEach((item, idx) => {
+      const offset = items.length > 1
+        ? (idx === 0 ? -19 : 19)
+        : this.trayEquipped
+          ? (this.player.direction === "left" ? 28 : -28)
+          : (this.player.direction === "left" ? -18 : 18);
+      const x = this.player.container.x + offset;
+      const y = this.player.container.y - 18;
+      if (["glass", "pouring", "partialDrink", "drink"].includes(item.kind)) {
+        const fill = item.kind === "glass"
+          ? 0
+          : (item.kind === "pouring" || item.kind === "partialDrink")
+            ? item.fill
+            : 1;
+        this.drawGlass(g, x, y, item.productId, fill, items.length > 1 ? 1.1 : 1.2);
+        if (item.kind === "pouring" || item.kind === "partialDrink") {
+          g.fillStyle(0x140e0d, 0.92);
+          g.fillRoundedRect(x - 13, y - 35, 26, 6, 2);
+          g.fillStyle(item.kind === "partialDrink" ? 0xff9f43 : 0xf4c655, 1);
+          g.fillRoundedRect(x - 12, y - 34, Math.max(2, 24 * fill), 4, 1.5);
+        } else if (item.kind === "drink") {
+          this.drawFreshnessBar(g, x - 11, y - 35, 22, item);
+        }
+      } else {
+        this.drawSnackShape(g, x, y, item.productId, item.kind);
       }
-    } else {
-      this.drawSnackShape(g, x, y, this.handItem.productId, this.handItem.kind);
-    }
+    });
     g.setDepth(this.player.container.depth + 1);
+  }
+
+  formatHandSummary(items = []) {
+    return items.length ? items.map((item) => this.handLabel(item)).join(" + ") : "LEEG";
   }
 
   updateHud(deltaSeconds) {
@@ -2880,19 +3346,42 @@ export class PubScene extends Phaser.Scene {
     const seconds = String(total % 60).padStart(2, "0");
     this.hudClock?.setText(`DIENST  ${minutes}:${seconds}`);
     this.players.forEach((player, index) => {
-      const carrying = player.handItem ? this.handLabel(player.handItem) : "LEEG";
+      const carrying = this.formatHandSummary(player.handItems);
       const hand = this.trayOwnerIndex === index
-        ? `BLAD ${this.trayItems.length}/${this.trayCapacity}${player.handItem ? ` + ${carrying}` : ""}`
+        ? `BLAD ${this.trayItems.length}/${this.trayCapacity}${player.handItems.length ? ` + ${carrying}` : ""}`
         : `${this.isSjaars ? "SJAARS" : "HAND"}: ${carrying}`;
       const label = this.playerCount === 2 ? `P${index + 1} ${hand}` : hand;
       (index === 0 ? this.hudHand : this.hudHand2)?.setText(label);
+
+      const sprintHud = this.sprintHudButtons?.[index];
+      if (sprintHud) {
+        if (player.sprintRemaining > 0) {
+          sprintHud.btn.setText(`${sprintHud.prefix}SPRINT!`);
+          sprintHud.btn.setColor("#140e0d").setBackgroundColor("#f4c655");
+        } else if (player.sprintCooldownRemaining > 0) {
+          sprintHud.btn.setText(`${sprintHud.prefix}WACHT ${player.sprintCooldownRemaining.toFixed(1)}s`);
+          sprintHud.btn.setColor("#a7998c").setBackgroundColor("#191210");
+        } else {
+          sprintHud.btn.setText(`${sprintHud.prefix}SPRINT [${sprintHud.keyLabel}]`);
+          sprintHud.btn.setColor("#f4c655").setBackgroundColor("#261412");
+        }
+      }
     });
     if (this.isSjaars && this.playerCount === 1) {
-      const snackTag = this.aiGroupie?.handSnack ? ` + ${PRODUCTS[this.aiGroupie.handSnack.productId].short}` : "";
-      this.hudHand2?.setText(`GROUPIE BLAD: ${this.trayItems.length}/${this.trayCapacity}${snackTag}`);
+      const aiCap = this.groupieStats?.trayCapacity ?? 12;
+      if ((this.aiGroupies?.length ?? 0) > 1) {
+        const gText = this.aiGroupies.map((ai, i) => `G${i + 1}: ${ai.trayItems.length}/${aiCap}`).join(" · ");
+        this.hudHand2?.setText(gText);
+      } else {
+        const ai = this.aiGroupie;
+        const snackTag = ai?.handSnacks?.length
+          ? ` + ${ai.handSnacks.map((s) => PRODUCTS[s.productId].short).join("+")}`
+          : "";
+        this.hudHand2?.setText(`GROUPIE BLAD: ${ai?.trayItems?.length ?? 0}/${aiCap}${snackTag}`);
+      }
     }
     const anger = Math.max(...this.customers.filter((c) => c.order).map((c) => c.wait), 0);
-    const angryMood = anger > this.level.moodThreshold;
+    const angryMood = anger > this.level.moodThreshold || this.customers.some((c) => c.arrived && (c.pushedAngryTime ?? 0) > 0);
     this.hudMood?.setText(angryMood ? "SFEER: ONGEDULDIG" : "SFEER: GEZELLIG");
     this.hudMood?.setColor(angryMood ? "#ff8b79" : "#d7e6a3");
     this.drawOrderMats();
@@ -2913,12 +3402,15 @@ export class PubScene extends Phaser.Scene {
     const total = Math.floor(this.elapsed);
     const clock = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
     const anger = Math.max(...this.customers.filter((c) => c.order).map((c) => c.wait), 0);
-    const angryMood = anger > this.level.moodThreshold;
-    const carrying = this.handItem ? this.handLabel(this.handItem) : "LEEG";
+    const angryMood = anger > this.level.moodThreshold || this.customers.some((c) => c.arrived && (c.pushedAngryTime ?? 0) > 0);
+    const playerOne = this.players[0];
+    const carrying = this.formatHandSummary(playerOne?.handItems ?? []);
+    const aiTotal = (this.aiGroupies ?? []).reduce((sum, ai) => sum + ai.trayItems.length, 0);
+    const aiCap = (this.groupieStats?.trayCapacity ?? 12) * Math.max(1, this.aiGroupies?.length ?? 1);
     const handShort = this.isSjaars
-      ? `${carrying} · G:${this.trayItems.length}/${this.trayCapacity}`
+      ? `${carrying} · G:${aiTotal}/${aiCap}`
       : this.trayOwnerIndex === 0
-        ? `BLAD ${this.trayItems.length}/${this.trayCapacity}${this.handItem ? ` + ${carrying}` : ""}`
+        ? `BLAD ${this.trayItems.length}/${this.trayCapacity}${playerOne?.handItems?.length ? ` + ${carrying}` : ""}`
         : carrying;
     const levelText = `${this.isSjaars ? "SJAARS · " : ""}L${this.levelIndex + 1} · ${this.level.title.toUpperCase()}`;
     const statsKey = `${levelText}|${clock}|${angryMood}|${handShort}`;
@@ -2931,6 +3423,22 @@ export class PubScene extends Phaser.Scene {
         dom.mood.classList.toggle("is-angry", angryMood);
       }
       if (dom.hand) dom.hand.textContent = handShort;
+    }
+
+    if (dom.sprintBtn) {
+      dom.sprintBtn.hidden = !this.sprintUnlocked;
+      if (this.sprintUnlocked && playerOne) {
+        const active = playerOne.sprintRemaining > 0;
+        const cooling = !active && playerOne.sprintCooldownRemaining > 0;
+        const sprintLabel = active ? "SPRINT!" : cooling ? `${playerOne.sprintCooldownRemaining.toFixed(1)}s` : "SPRINT";
+        const sprintKey = `${active}|${cooling}|${sprintLabel}`;
+        if (force || this.phoneCache.sprintKey !== sprintKey) {
+          this.phoneCache.sprintKey = sprintKey;
+          dom.sprintBtn.textContent = sprintLabel;
+          dom.sprintBtn.classList.toggle("is-active", active);
+          dom.sprintBtn.classList.toggle("is-cooldown", cooling);
+        }
+      }
     }
 
     const muted = isSoundMuted();
@@ -3154,21 +3662,23 @@ export class PubScene extends Phaser.Scene {
         this.interactionGraphic.strokeCircle(p.x, p.y - 14, 27 + Math.sin(this.elapsed * 5) * 2);
       }
       const action = this.deviceMode === "phone" ? "BEDIEN" : index === 1 ? "ENTER" : "SPATIE";
+      const pushHint = this.deviceMode === "phone" ? "DUW" : index === 1 ? "/" : "E";
+      const isPouring = this.handItems.some((item) => item.kind === "pouring");
       const targetLabel = target ? this.getActionLabel(target) : null;
       if (index === 0) {
-        this.phonePromptLabel = this.handItem?.kind === "pouring"
+        this.phonePromptLabel = isPouring
           ? "LOOPT VOL..."
           : targetLabel ?? "LOOP NAAR DOEL";
       }
-      const prompt = this.handItem?.kind === "pouring"
+      const prompt = isPouring
         ? `${prefix}${action}  GLAS LOOPT VOL...`
         : target
           ? `${prefix}${action}  ${targetLabel}`
           : this.deviceMode === "phone"
-            ? "LINKS: LOPEN  ·  RECHTS: BEDIEN"
+            ? "LINKS: LOPEN  ·  BEDIEN  ·  DUW"
             : this.playerCount === 2
-              ? `P${index + 1}: ${index === 0 ? "WASD + SPATIE" : "PIJLTJES + ENTER"}`
-              : "WASD / PIJLTJES = LOPEN";
+              ? `P${index + 1}: ${index === 0 ? "WASD + SPATIE (E=DUW)" : "PIJLTJES + ENTER (/=DUW)"}`
+              : `WASD / PIJLTJES = LOPEN · ${pushHint} = DUW`;
       prompts.push(prompt);
     });
     this.prompt?.setText(prompts.join("  ·  "));
@@ -3176,27 +3686,45 @@ export class PubScene extends Phaser.Scene {
     this.activePlayerIndex = 0;
   }
 
+  hasHandSpace() {
+    return this.handItems.length < this.getEffectiveMaxHands();
+  }
+
+  isStationUsable(station) {
+    const items = this.handItems;
+    const isPouring = items.some((i) => i.kind === "pouring");
+    if (isPouring) return station.type === "bin";
+    if (station.type === "bin") {
+      return items.length > 0 || (this.trayEquipped && this.trayItems.some((i) => i.stale || i.age >= this.spoilSeconds));
+    }
+    if (station.type === "phone") return true;
+    if (station.type === "glass" || station.type === "snacks") return this.hasHandSpace();
+    if (station.type === "tap" || station.type === "bottle") {
+      return items.some((i) => i.kind === "glass" || i.kind === "partialDrink");
+    }
+    if (station.type === "tray") {
+      if (this.trayOwnerIndex !== null && !this.trayEquipped) return false;
+      return items.length === 0 || items.some((i) => i.kind === "drink" || i.kind === "partialDrink");
+    }
+    if (station.type === "fryer") {
+      return items.some((i) => i.kind === "rawSnack") || (Boolean(this.fryer) && this.hasHandSpace());
+    }
+    if (station.type === "plate") {
+      return items.some((i) => i.kind === "cookedSnack");
+    }
+    return false;
+  }
+
   getTarget() {
-    const availableStations = this.handItem?.kind === "glass"
-      ? this.stations.filter((station) => ["tap", "bottle", "bin"].includes(station.type))
-      : this.handItem?.kind === "partialDrink"
-        ? this.stations.filter((station) => ["tap", "bottle", "tray", "bin"].includes(station.type))
-        : this.handItem?.kind === "drink"
-          ? this.stations.filter((station) => ["tray", "bin"].includes(station.type))
-          : this.handItem?.kind === "rawSnack"
-            ? this.stations.filter((station) => ["fryer", "bin"].includes(station.type))
-            : this.handItem?.kind === "cookedSnack"
-              ? this.stations.filter((station) => ["plate", "bin"].includes(station.type))
-              : this.handItem
-                ? this.stations.filter((station) => station.type === "bin")
-                : this.stations;
+    const items = this.handItems;
+    const hasCarryable = items.some((i) => i.kind === "drink" || i.kind === "snack");
+    const canPickBar = this.hasHandSpace() || (this.trayEquipped && !items.length);
+    const availableStations = this.stations.filter((station) => this.isStationUsable(station));
     const targets = [
-      ...availableStations
-        .filter((station) => station.type !== "tray" || this.trayOwnerIndex === null || this.trayEquipped)
-        .map((station) => ({ ...station, targetType: "station" })),
-      ...(!this.handItem || ["drink", "snack"].includes(this.handItem.kind)
-        ? this.barStocks.map((stock) => ({ col: stock.col, row: stock.row, stock, targetType: "barStock" }))
-        : []),
+      ...availableStations.map((station) => ({ ...station, targetType: "station" })),
+      ...this.barStocks
+        .filter((stock) => (stock.item ? canPickBar : hasCarryable))
+        .map((stock) => ({ col: stock.col, row: stock.row, stock, targetType: "barStock" })),
       ...this.customers.filter((c) => c.arrived && c.order).map((customer) => ({
         col: customer.grid.col, row: customer.grid.row, targetType: "customer", customer
       }))
@@ -3206,8 +3734,8 @@ export class PubScene extends Phaser.Scene {
       .filter((target) => target.distance < 1.55)
       .sort((a, b) => {
         if (a.distance !== b.distance) return a.distance - b.distance;
-        const aHasDrink = a.targetType === "barStock" && a.stock.item && !this.handItem;
-        const bHasDrink = b.targetType === "barStock" && b.stock.item && !this.handItem;
+        const aHasDrink = a.targetType === "barStock" && a.stock.item && !items.length;
+        const bHasDrink = b.targetType === "barStock" && b.stock.item && !items.length;
         return Number(bHasDrink) - Number(aHasDrink);
       })[0] ?? null;
   }
@@ -3222,42 +3750,52 @@ export class PubScene extends Phaser.Scene {
   }
 
   getActionLabel(target) {
+    const items = this.handItems;
     if (target.targetType === "barStock") {
-      if (this.handItem?.kind === "drink" || this.handItem?.kind === "snack") {
+      if (this.trayEquipped && !items.length && target.stock.item) {
+        if (target.stock.item.kind === "drink") return "BIER VAN BAR OP BLAD";
+      }
+      if (target.stock.item && this.hasHandSpace()) {
+        if (target.stock.item.kind === "snack") return "SNACK VAN BAR PAKKEN";
+        if (target.stock.item.stale || target.stock.item.age >= this.spoilSeconds) return "BEDORVEN BIER PAKKEN";
+        return "BIER VAN BAR PAKKEN";
+      }
+      const carryItem = items.find((i) => i.kind === "drink" || i.kind === "snack");
+      if (carryItem) {
         return target.stock.item
           ? "BARPLEK VOL - KIES EEN ANDERE"
-          : (this.handItem.kind === "snack" ? "SNACK OP BAR ZETTEN" : "BIER OP BAR ZETTEN");
+          : (carryItem.kind === "snack" ? "SNACK OP BAR ZETTEN" : "BIER OP BAR ZETTEN");
       }
-      if (this.trayEquipped && target.stock.item?.kind === "drink") return "BIER VAN BAR OP BLAD";
-      if (target.stock.item?.kind === "snack") return "SNACK VAN BAR PAKKEN";
-      if (target.stock.item && (target.stock.item.stale || target.stock.item.age >= this.spoilSeconds)) return "BEDORVEN BIER PAKKEN";
-      return target.stock.item ? "BIER VAN BAR PAKKEN" : "BARPLEK LEEG";
+      return target.stock.item ? "HANDEN ZIJN VOL" : "BARPLEK LEEG";
     }
     if (target.targetType === "customer") {
       if (!target.customer.accepted) return `BESTELLING OPNEMEN - LID ${target.customer.index + 1}`;
-      if (this.trayEquipped && this.trayItems.some((item) => target.customer.order.items.some((orderItem) => !orderItem.delivered && orderItem.productId === item.productId))) {
+      if (this.trayEquipped && !items.length && this.trayItems.some((item) => target.customer.order.items.some((orderItem) => !orderItem.delivered && orderItem.productId === item.productId))) {
         return `BIER VAN BLAD - LID ${target.customer.index + 1}`;
       }
-      if (this.handItem) return `SERVEREN AAN LID ${target.customer.index + 1}`;
+      if (items.length) return `SERVEREN AAN LID ${target.customer.index + 1}`;
       return `BON BEKIJKEN - LID ${target.customer.index + 1}`;
     }
     if (["tap", "glass", "bottle"].includes(target.type) && !this.isStationAccessible(target)) {
       return "ALLEEN PAKKEN VANAF DE PIJL";
     }
-    if (this.handItem?.kind === "partialDrink") {
-      if (target.type === "tap" && target.productId === this.handItem.productId) return `${target.name.toUpperCase()} - BIER BIJTAPPEN`;
-      if (target.type === "bottle" && target.productId === this.handItem.productId) return `${target.name.toUpperCase()} - BIJSCHENKEN`;
+    const partial = items.find((i) => i.kind === "partialDrink" && i.productId === target.productId)
+      ?? items.find((i) => i.kind === "partialDrink");
+    if (partial) {
+      if (target.type === "tap" && target.productId === partial.productId) return `${target.name.toUpperCase()} - BIER BIJTAPPEN`;
+      if (target.type === "bottle" && target.productId === partial.productId) return `${target.name.toUpperCase()} - BIJSCHENKEN`;
       if (target.type === "tray") return `${target.name.toUpperCase()} - HALFVOL KAN NIET OP BLAD`;
       if (target.type === "bin") return `${target.name.toUpperCase()} - HALFVOL BIER WEGGOOIEN`;
     }
+    const hasDrink = items.some((i) => i.kind === "drink");
     const hasStaleOnTray = this.trayEquipped && this.trayItems.some((item) => item.stale || item.age >= this.spoilSeconds);
     const labels = {
       glass: "GLAS PAKKEN", tap: "BIER TAPPEN", bottle: "STROH INSCHENKEN",
-      tray: this.handItem?.kind === "drink" ? "BIER OP BLAD ZETTEN" : this.trayEquipped ? "BIERBLAD NEERZETTEN" : "BIERBLAD PAKKEN",
+      tray: hasDrink ? "BIER OP BLAD ZETTEN" : this.trayEquipped ? "BIERBLAD NEERZETTEN" : "BIERBLAD PAKKEN",
       snacks: "SNACK PAKKEN", fryer: this.fryer?.state === "ready" || this.fryer?.state === "burnt" ? "SNACK UIT DE FRITUUR HALEN" : "SNACK IN DE FRITUUR DOEN",
       plate: "SNACK OP BROODJE / BORDJE DOEN",
       phone: this.customers.length >= 60 ? "KROEG ZIT VOL (60/60)" : `MEER LEDEN BELLEN (${this.customers.length}/60)`,
-      bin: hasStaleOnTray && !this.handItem ? "BEDORVEN BIER VAN BLAD WEGGOOIEN" : "ITEM WEGGOOIEN"
+      bin: hasStaleOnTray && !items.length ? "BEDORVEN BIER VAN BLAD WEGGOOIEN" : "ITEM WEGGOOIEN"
     };
     return `${target.name.toUpperCase()} - ${labels[target.type] ?? "GEBRUIKEN"}`;
   }
@@ -3275,7 +3813,8 @@ export class PubScene extends Phaser.Scene {
   }
 
   interactBarStock(stock) {
-    if (this.trayEquipped && !this.handItem && stock.item) {
+    const items = this.handItems;
+    if (this.trayEquipped && !items.length && stock.item) {
       if (stock.item.kind === "snack") return this.say("Snacks passen niet op het bierblad.");
       if (this.trayItems.length >= this.trayCapacity) return this.say("Het bierblad zit vol. Serveer eerst een paar biertjes.");
       const item = stock.item;
@@ -3290,45 +3829,53 @@ export class PubScene extends Phaser.Scene {
       soundEffects.playPop();
       return this.say(`${PRODUCTS[item.productId].name} van de bar op het bierblad gezet.`, "success");
     }
-    if (this.handItem?.kind === "drink" || this.handItem?.kind === "snack") {
-      if (stock.item) return this.say("Deze barplek is bezet. Kies een lege plek.");
-      stock.item = this.handItem;
-      this.handItem = null;
+    if (stock.item) {
+      if (!this.hasHandSpace()) {
+        if (items.some((i) => i.kind === "drink" || i.kind === "snack")) return this.say("Deze barplek is bezet. Kies een lege plek.");
+        return this.say("Je handen zijn vol.");
+      }
+      const picked = stock.item;
+      items.push(picked);
+      stock.item = null;
       this.updateBarStockVisuals();
       this.updateTrayVisuals();
-      if (stock.item.kind === "drink" && (stock.item.stale || stock.item.age >= this.spoilSeconds)) {
+      if (picked.kind === "drink" && (picked.stale || picked.age >= this.spoilSeconds)) {
+        soundEffects.playError();
+        return this.say("Dit bier is bedorven! Gooi het in de prullenbak.", "error");
+      }
+      soundEffects.playPop();
+      return this.say(`${PRODUCTS[picked.productId].name} van de bar gepakt.`);
+    }
+    const carryIdx = items.findIndex((i) => i.kind === "drink" || i.kind === "snack");
+    if (carryIdx !== -1) {
+      const [placed] = items.splice(carryIdx, 1);
+      stock.item = placed;
+      this.updateBarStockVisuals();
+      this.updateTrayVisuals();
+      if (placed.kind === "drink" && (placed.stale || placed.age >= this.spoilSeconds)) {
         soundEffects.playError();
         return this.say("Bedorven bier op de bar gezet. Vergeet niet het in de prullenbak te gooien!", "error");
       }
       soundEffects.playPop();
-      return this.say(`${PRODUCTS[stock.item.productId].name} op deze barplek gezet.`);
+      return this.say(`${PRODUCTS[placed.productId].name} op deze barplek gezet.`);
     }
-    if (this.handItem) return this.say("Alleen een klaar drankje of broodje kan op de barplek.");
-    if (!stock.item) return this.say("Deze barplek is leeg.");
-    this.handItem = stock.item;
-    stock.item = null;
-    this.updateBarStockVisuals();
-    this.updateTrayVisuals();
-    if (this.handItem.kind === "drink" && (this.handItem.stale || this.handItem.age >= this.spoilSeconds)) {
-      soundEffects.playError();
-      return this.say("Dit bier is bedorven! Gooi het in de prullenbak.", "error");
-    }
-    soundEffects.playPop();
-    this.say(`${PRODUCTS[this.handItem.productId].name} van de bar gepakt.`);
+    if (items.length) return this.say("Alleen een klaar drankje of broodje kan op de barplek.");
+    return this.say("Deze barplek is leeg.");
   }
 
   interactCustomer(customer) {
-    if (this.handItem?.kind === "pouring") return this.say("Wacht tot het glas vol is.");
-    if (this.handItem?.kind === "partialDrink") {
-      const fillerWord = this.isSjaars ? "sjaars" : "Groupie";
-      customer.chatLine = `Hey ${fillerWord} ik wil een vol biertje`;
-      customer.chatRemaining = 4;
-      soundEffects.playError();
-      this.refreshBubble(customer);
-      this.say(`Hey ${fillerWord} ik wil een vol biertje`, "error");
-      return;
-    }
+    const items = this.handItems;
+    if (items.some((i) => i.kind === "pouring")) return this.say("Wacht tot het glas vol is.");
     if (!customer.accepted) {
+      if (items.length && items.every((i) => i.kind === "partialDrink")) {
+        const fillerWord = this.isSjaars ? "sjaars" : "Groupie";
+        customer.chatLine = `Hey ${fillerWord} ik wil een vol biertje`;
+        customer.chatRemaining = 4;
+        soundEffects.playError();
+        this.refreshBubble(customer);
+        this.say(`Hey ${fillerWord} ik wil een vol biertje`, "error");
+        return;
+      }
       customer.accepted = true;
       customer.wait = 0;
       this.activeCustomer = customer;
@@ -3339,17 +3886,8 @@ export class PubScene extends Phaser.Scene {
       return;
     }
     this.activeCustomer = customer;
-    if (this.handItem?.kind === "drink" && (this.handItem.stale || this.handItem.age >= this.spoilSeconds)) {
-      customer.chatLine = "Gast, dit bier is dood ouwe";
-      customer.chatRemaining = 4;
-      soundEffects.playError();
-      this.refreshBubble(customer);
-      this.say("Het Lid weigert het bedorven bier. Gooi het in de prullenbak!", "error");
-      return;
-    }
-    let match;
-    if (this.trayEquipped && !this.handItem) {
-      match = customer.order.items.find((item) => !item.delivered && this.trayItems.some((entry) =>
+    if (this.trayEquipped && !items.length) {
+      const match = customer.order.items.find((item) => !item.delivered && this.trayItems.some((entry) =>
         entry.productId === item.productId
       ));
       if (!match) {
@@ -3372,39 +3910,87 @@ export class PubScene extends Phaser.Scene {
       }
       this.trayItems.splice(chosen.idx, 1);
       match.prepared = true;
+      match.delivered = true;
       this.updateTrayVisuals();
-    } else {
-      if (!this.handItem) {
-        this.say(`Lid ${customer.index + 1} wacht op: ${customer.order.items.filter((i) => !i.delivered).map((i) => PRODUCTS[i.productId].short).join(" + ")}.`);
+      soundEffects.playServe();
+      this.spawnSparkles(customer.character.container.x, customer.character.container.y - 44, 5, 0xa8d58a);
+      if (PRODUCTS[match.productId].kind === "drink") {
+        customer.drinksServed += 1;
+        customer.drinkQueue.push({ productId: match.productId, elapsed: 0, duration: Phaser.Math.FloatBetween(16, 25), fill: 1 });
+        customer.iconBubble.setVisible(false);
+        if (customer.drinksServed >= 2 && !customer.dancing) {
+          customer.dancing = true;
+          this.say(`Lid ${customer.index + 1} heeft er twee op en gaat dansen!`);
+        }
+      }
+      if (!customer.dancing) this.say(`${PRODUCTS[match.productId].name} geserveerd!`, "success");
+      if (customer.order.items.every((item) => item.delivered)) this.finishOrder(customer);
+      return;
+    }
+
+    if (!items.length) {
+      this.say(`Lid ${customer.index + 1} wacht op: ${customer.order.items.filter((i) => !i.delivered).map((i) => PRODUCTS[i.productId].short).join(" + ")}.`);
+      return;
+    }
+
+    const servedProducts = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const held = items[i];
+      if (!["drink", "snack"].includes(held.kind)) continue;
+      if (held.kind === "drink" && (held.stale || held.age >= this.spoilSeconds)) continue;
+      const match = customer.order.items.find((item) => item.productId === held.productId && !item.delivered);
+      if (!match) continue;
+      match.prepared = true;
+      match.delivered = true;
+      servedProducts.push(match.productId);
+      items.splice(i, 1);
+      i -= 1;
+    }
+
+    if (!servedProducts.length) {
+      if (items.some((i) => i.kind === "drink" && (i.stale || i.age >= this.spoilSeconds))) {
+        customer.chatLine = "Gast, dit bier is dood ouwe";
+        customer.chatRemaining = 4;
+        soundEffects.playError();
+        this.refreshBubble(customer);
+        this.say("Het Lid weigert het bedorven bier. Gooi het in de prullenbak!", "error");
         return;
       }
-      if (!["drink", "snack"].includes(this.handItem.kind)) {
+      if (items.some((i) => i.kind === "partialDrink")) {
+        const fillerWord = this.isSjaars ? "sjaars" : "Groupie";
+        customer.chatLine = `Hey ${fillerWord} ik wil een vol biertje`;
+        customer.chatRemaining = 4;
+        soundEffects.playError();
+        this.refreshBubble(customer);
+        this.say(`Hey ${fillerWord} ik wil een vol biertje`, "error");
+        return;
+      }
+      if (!items.some((i) => ["drink", "snack"].includes(i.kind))) {
         soundEffects.playError();
         this.say("Maak dit eerst helemaal klaar achter de bar.", "error");
         return;
       }
-      match = customer.order.items.find((item) => item.productId === this.handItem.productId && !item.delivered);
-      if (match) match.prepared = true;
-    }
-    if (!match) {
       soundEffects.playError();
-      this.say("Dat staat niet op de bon van dit Lid. Het item blijft in je hand.", "error");
+      this.say("Dat staat niet op de bon van dit Lid. Het blijft in je hand.", "error");
       return;
     }
-    match.delivered = true;
+
     soundEffects.playServe();
     this.spawnSparkles(customer.character.container.x, customer.character.container.y - 44, 5, 0xa8d58a);
-    if (PRODUCTS[match.productId].kind === "drink") {
-      customer.drinksServed += 1;
-      customer.drinkQueue.push({ productId: match.productId, elapsed: 0, duration: Phaser.Math.FloatBetween(16, 25), fill: 1 });
-      customer.iconBubble.setVisible(false);
-      if (customer.drinksServed >= 2 && !customer.dancing) {
-        customer.dancing = true;
-        this.say(`Lid ${customer.index + 1} heeft er twee op en gaat dansen!`);
+    servedProducts.forEach((productId) => {
+      if (PRODUCTS[productId].kind === "drink") {
+        customer.drinksServed += 1;
+        customer.drinkQueue.push({ productId, elapsed: 0, duration: Phaser.Math.FloatBetween(16, 25), fill: 1 });
+        customer.iconBubble.setVisible(false);
+        if (customer.drinksServed >= 2 && !customer.dancing) {
+          customer.dancing = true;
+          this.say(`Lid ${customer.index + 1} heeft er twee op en gaat dansen!`);
+        }
       }
+    });
+    if (!customer.dancing) {
+      this.say(`${servedProducts.map((id) => PRODUCTS[id].name).join(" + ")} geserveerd!`, "success");
     }
-    if (!this.trayEquipped || this.handItem) this.handItem = null;
-    if (!customer.dancing) this.say(`${PRODUCTS[match.productId].name} geserveerd!`, "success");
     if (customer.order.items.every((item) => item.delivered)) this.finishOrder(customer);
   }
 
@@ -3449,10 +4035,18 @@ export class PubScene extends Phaser.Scene {
   }
 
   useBin() {
-    let discardedHand = false;
-    if (this.handItem) {
-      this.handItem = null;
-      discardedHand = true;
+    const items = this.handItems;
+    const isBad = (item) => item.kind === "burnt"
+      || item.kind === "partialDrink"
+      || (item.kind === "drink" && (item.stale || item.age >= this.spoilSeconds));
+    let discardedHand = 0;
+    if (items.some(isBad)) {
+      const kept = [];
+      items.forEach((item) => {
+        if (isBad(item)) discardedHand += 1;
+        else kept.push(item);
+      });
+      this.currentPlayerState.handItems = kept;
     }
     let discardedTrayCount = 0;
     if (this.trayEquipped) {
@@ -3469,11 +4063,15 @@ export class PubScene extends Phaser.Scene {
         this.updateTrayVisuals();
       }
     }
-    if (discardedHand || discardedTrayCount > 0) soundEffects.playBin();
-    if (discardedHand && discardedTrayCount > 0) {
+    if (!discardedHand && !discardedTrayCount && items.length > 0) {
+      items.pop();
+      discardedHand = 1;
+    }
+    if (discardedHand > 0 || discardedTrayCount > 0) soundEffects.playBin();
+    if (discardedHand > 0 && discardedTrayCount > 0) {
       return this.say(`Item en ${discardedTrayCount} bedorven biertje${discardedTrayCount === 1 ? "" : "s"} van het blad weggegooid.`, "success");
     }
-    if (discardedHand) return this.say("Weggegooid in de prullenbak.", "success");
+    if (discardedHand > 0) return this.say("Weggegooid in de prullenbak.", "success");
     if (discardedTrayCount > 0) {
       return this.say(`${discardedTrayCount} bedorven biertje${discardedTrayCount === 1 ? "" : "s"} van het blad in de prullenbak gegooid.`, "success");
     }
@@ -3484,25 +4082,28 @@ export class PubScene extends Phaser.Scene {
   }
 
   interactTray() {
-    if (this.handItem?.kind === "partialDrink") {
-      soundEffects.playError();
-      return this.say("Een halfvol biertje kan niet op het bierblad. Tap hem eerst vol.", "error");
-    }
-    if (this.handItem?.kind === "drink") {
-      if (this.handItem.stale || this.handItem.age >= this.spoilSeconds) {
+    const items = this.handItems;
+    const drinkIdx = items.findIndex((i) => i.kind === "drink" && !i.stale && (i.age ?? 0) < this.spoilSeconds);
+    const anyDrinkIdx = drinkIdx !== -1 ? drinkIdx : items.findIndex((i) => i.kind === "drink");
+    if (anyDrinkIdx !== -1) {
+      const drink = items[anyDrinkIdx];
+      if (drink.stale || drink.age >= this.spoilSeconds) {
         soundEffects.playError();
         return this.say("Bedorven bier kan niet op het bierblad. Gooi het in de prullenbak!", "error");
       }
       if (this.trayOwnerIndex !== null && !this.trayEquipped) return this.say("Het bierblad is al in gebruik.");
       if (this.trayItems.length >= this.trayCapacity) return this.say("Het bierblad zit vol. Serveer eerst een paar biertjes.");
-      this.trayItems.push(this.handItem);
-      const productName = PRODUCTS[this.handItem.productId].name;
-      this.handItem = null;
+      items.splice(anyDrinkIdx, 1);
+      this.trayItems.push(drink);
       this.updateTrayVisuals();
       soundEffects.playPop();
-      return this.say(`${productName} op het bierblad gezet.`, "success");
+      return this.say(`${PRODUCTS[drink.productId].name} op het bierblad gezet.`, "success");
     }
-    if (this.handItem) return this.say("Zet eerst het item uit je hand weg voordat je het bierblad gebruikt.");
+    if (items.some((i) => i.kind === "partialDrink")) {
+      soundEffects.playError();
+      return this.say("Een halfvol biertje kan niet op het bierblad. Tap hem eerst vol.", "error");
+    }
+    if (items.length) return this.say("Zet eerst het item uit je hand weg voordat je het bierblad gebruikt.");
     if (this.trayOwnerIndex === "ai") return this.say("De Groupie heeft het bierblad mee om de zaal te bedienen.");
     if (this.trayOwnerIndex !== null && !this.trayEquipped) return this.say("Het bierblad is al in gebruik.");
     soundEffects.playPop();
@@ -3534,102 +4135,112 @@ export class PubScene extends Phaser.Scene {
   }
 
   takeGlass(productId) {
-    if (this.handItem) return this.say("Je handen zijn vol.");
+    if (!this.hasHandSpace()) return this.say("Je handen zijn vol.");
     if (this.trayEquipped && this.trayItems.length >= this.trayCapacity) return this.say("Het bierblad zit vol. Serveer eerst een paar biertjes.");
-    this.handItem = { kind: "glass", productId, onTray: this.trayEquipped };
+    this.handItems.push({ kind: "glass", productId, onTray: this.trayEquipped });
     soundEffects.playGlassPickup();
     this.say(`${PRODUCTS[productId].glass} gepakt. Zoek de tap voor ${PRODUCTS[productId].name}.`);
   }
 
   useTap(station) {
+    const items = this.handItems;
+    if (items.some((i) => i.kind === "pouring")) return this.say("Wacht tot het glas vol is.");
     const productId = station.productId;
-    if (this.handItem?.kind === "partialDrink") {
-      if (this.handItem.productId === "stroh") return this.say("Stroh 80 komt uit de fles, niet uit de biertap.", "error");
-      if (this.handItem.productId !== productId) {
-        soundEffects.playError();
-        return this.say(`Verkeerde tap. Tap bij bij ${PRODUCTS[this.handItem.productId].name}.`, "error");
-      }
-      this.handItem = {
+    const matchingPartialIdx = items.findIndex((i) => i.kind === "partialDrink" && i.productId === productId);
+    const anyPartial = items.find((i) => i.kind === "partialDrink");
+    if (matchingPartialIdx !== -1) {
+      const partial = items[matchingPartialIdx];
+      items[matchingPartialIdx] = {
         kind: "pouring",
         productId,
-        fill: this.handItem.fill,
-        elapsed: this.handItem.fill * this.pourDuration,
-        onTray: this.handItem.onTray,
+        fill: partial.fill,
+        elapsed: partial.fill * this.pourDuration,
+        onTray: partial.onTray,
         station
       };
       soundEffects.playTapStart();
       return this.say(`${PRODUCTS[productId].name} wordt verder bijgetapt...`);
     }
-    if (this.handItem?.kind !== "glass") return this.say("Pak eerst het juiste glas uit het glazenrek.");
-    if (this.handItem.productId === "stroh") return this.say("Stroh 80 komt uit de fles, niet uit de biertap.", "error");
-    if (this.handItem.productId !== productId) {
-      soundEffects.playError();
-      return this.say(`Verkeerd glas. Pak een ${PRODUCTS[productId].glass}.`, "error");
+    const matchingGlassIdx = items.findIndex((i) => i.kind === "glass" && i.productId === productId);
+    if (matchingGlassIdx !== -1) {
+      items[matchingGlassIdx] = {
+        kind: "pouring",
+        productId,
+        fill: 0,
+        elapsed: 0,
+        onTray: this.trayEquipped,
+        station
+      };
+      soundEffects.playTapStart();
+      return this.say(`${PRODUCTS[productId].name} wordt getapt...`);
     }
-    this.handItem = {
-      kind: "pouring",
-      productId,
-      fill: 0,
-      elapsed: 0,
-      onTray: this.trayEquipped,
-      station
-    };
-    soundEffects.playTapStart();
-    this.say(`${PRODUCTS[productId].name} wordt getapt...`);
+    if (anyPartial) {
+      if (anyPartial.productId === "stroh") return this.say("Stroh 80 komt uit de fles, niet uit de biertap.", "error");
+      soundEffects.playError();
+      return this.say(`Verkeerde tap. Tap bij bij ${PRODUCTS[anyPartial.productId].name}.`, "error");
+    }
+    const anyGlass = items.find((i) => i.kind === "glass");
+    if (!anyGlass) return this.say("Pak eerst het juiste glas uit het glazenrek.");
+    if (anyGlass.productId === "stroh") return this.say("Stroh 80 komt uit de fles, niet uit de biertap.", "error");
+    soundEffects.playError();
+    return this.say(`Verkeerd glas. Pak een ${PRODUCTS[productId].glass}.`, "error");
   }
 
   useBottle(station) {
+    const items = this.handItems;
+    if (items.some((i) => i.kind === "pouring")) return this.say("Wacht tot het glas vol is.");
     const productId = station.productId;
-    if (this.handItem?.kind === "partialDrink") {
-      if (this.handItem.productId !== productId || productId !== "stroh") {
-        soundEffects.playError();
-        return this.say("Deze fles hoort niet bij dit drankje.", "error");
-      }
-      this.handItem = {
+    if (productId !== "stroh") return this.say("Deze fles hoort niet bij dit drankje.", "error");
+    const matchingPartialIdx = items.findIndex((i) => i.kind === "partialDrink" && i.productId === productId);
+    if (matchingPartialIdx !== -1) {
+      const partial = items[matchingPartialIdx];
+      items[matchingPartialIdx] = {
         kind: "pouring",
         productId,
-        fill: this.handItem.fill,
-        elapsed: this.handItem.fill * this.pourDuration,
-        onTray: this.handItem.onTray,
+        fill: partial.fill,
+        elapsed: partial.fill * this.pourDuration,
+        onTray: partial.onTray,
         station
       };
       soundEffects.playTapStart();
       return this.say("Stroh 80 wordt verder bijgeschonken...");
     }
-    if (this.handItem?.kind !== "glass" || this.handItem.productId !== productId) {
-      soundEffects.playError();
-      return this.say(`Pak eerst het ${PRODUCTS[productId].glass}.`, "error");
+    const matchingGlassIdx = items.findIndex((i) => i.kind === "glass" && i.productId === productId);
+    if (matchingGlassIdx !== -1) {
+      items[matchingGlassIdx] = {
+        kind: "pouring",
+        productId,
+        fill: 0,
+        elapsed: 0,
+        onTray: this.trayEquipped,
+        station
+      };
+      soundEffects.playTapStart();
+      return this.say("Stroh 80 wordt ingeschonken...");
     }
-    if (productId !== "stroh") return this.say("Deze fles hoort niet bij dit drankje.", "error");
-    this.handItem = {
-      kind: "pouring",
-      productId,
-      fill: 0,
-      elapsed: 0,
-      onTray: this.trayEquipped,
-      station
-    };
-    soundEffects.playTapStart();
-    this.say("Stroh 80 wordt ingeschonken...");
+    soundEffects.playError();
+    return this.say(`Pak eerst het ${PRODUCTS[productId].glass}.`, "error");
   }
 
   takeSnack() {
-    if (this.handItem) return this.say("Je handen zijn vol.");
+    if (!this.hasHandSpace()) return this.say("Je handen zijn vol.");
     if (this.fryer) return this.say("De frituur is nog bezig. Houd de timer in de gaten.");
     const productId = this.nextPendingSnack();
     if (!productId) return this.say("Dit level heeft geen snacks.");
-    this.handItem = { kind: "rawSnack", productId };
+    this.handItems.push({ kind: "rawSnack", productId });
     soundEffects.playPop();
     this.say(`${PRODUCTS[productId].name} gepakt. Leg hem in de frituur.`);
   }
 
   useFryer() {
-    if (this.handItem?.kind === "rawSnack") {
+    const items = this.handItems;
+    const rawIdx = items.findIndex((i) => i.kind === "rawSnack");
+    if (rawIdx !== -1) {
       if (this.fryer) return this.say("De frituur is al bezet.");
       const p = this.getFryerPosition();
       const labelY = p.y - 66 < 104 ? p.y + 38 : p.y - 66;
-      this.fryer = { productId: this.handItem.productId, state: "cooking", elapsed: 0, readySoundPlayed: false, burntSoundPlayed: false };
-      this.handItem = null;
+      const [rawSnack] = items.splice(rawIdx, 1);
+      this.fryer = { productId: rawSnack.productId, state: "cooking", elapsed: 0, readySoundPlayed: false, burntSoundPlayed: false };
       this.fryerLabel = this.add.text(p.x, labelY, "FRITUREN", {
         fontFamily: UI_FONT, fontSize: "9px", fontStyle: "bold", color: "#fff2d6", backgroundColor: "#27392e", padding: { x: 4, y: 2 }, resolution: TEXT_RES
       }).setOrigin(0.5).setDepth(901);
@@ -3639,12 +4250,13 @@ export class PubScene extends Phaser.Scene {
     }
     if (!this.fryer) return this.say("Pak eerst een snack uit de voorraad.");
     if (this.fryer.state === "cooking") return this.say("Nog niet klaar. De timer loopt.");
+    if (!this.hasHandSpace()) return this.say("Je handen zijn vol.");
     const fried = this.fryer;
     this.fryer = null;
     this.fryerGraphic.clear();
     this.fryerLabel?.destroy();
     this.fryerLabel = null;
-    this.handItem = { kind: fried.state === "burnt" ? "burnt" : "cookedSnack", productId: fried.productId };
+    items.push({ kind: fried.state === "burnt" ? "burnt" : "cookedSnack", productId: fried.productId });
     if (fried.state === "burnt") {
       soundEffects.playError();
       this.say("Aangebrand! Gooi hem in de prullenbak en maak een nieuwe.", "error");
@@ -3655,27 +4267,30 @@ export class PubScene extends Phaser.Scene {
   }
 
   plateSnack() {
-    if (this.handItem?.kind !== "cookedSnack") return this.say("Haal eerst een gare snack uit de frituur.");
-    const productId = this.handItem.productId;
-    this.handItem = { kind: "snack", productId, unassigned: true };
+    const cookedIdx = this.handItems.findIndex((i) => i.kind === "cookedSnack");
+    if (cookedIdx === -1) return this.say("Haal eerst een gare snack uit de frituur.");
+    const productId = this.handItems[cookedIdx].productId;
+    this.handItems[cookedIdx] = { kind: "snack", productId, unassigned: true };
     soundEffects.playPop();
     this.say(`${PRODUCTS[productId].name} opgemaakt. Serveer hem bij een wachtend Lid!`, "success");
   }
 
   finishOrder(customer) {
     const size = customer.order.items.length;
-    const earned = Math.min(3, size, this.level.goal - this.pieces - this.pendingPieces);
-    const speedBonus = customer.wait < this.level.fastBonusCutoff ? 2 : customer.wait < this.level.midBonusCutoff ? 1 : 0;
+    const basePieces = size >= 3 ? 2 : 1;
+    const remainingGoal = Math.max(0, this.level.goal - this.pieces - this.pendingPieces);
+    const earned = Math.min(basePieces, remainingGoal);
     this.ordersServed += 1;
-    this.bonusPiecesEarned += speedBonus;
-    addPuzzlePieces(earned + speedBonus);
+    if (customer.wait < this.level.fastBonusCutoff) this.fastOrdersCount += 1;
+    if (customer.wait < this.level.angerThreshold) this.onTimeOrdersCount += 1;
+    if (earned > 0) addPuzzlePieces(earned);
     const cx = customer.character.container.x;
     const cy = customer.character.container.y - 54;
     this.spawnSparkles(cx, cy, 8, 0xf4c655);
     this.spawnFloatingText(
       cx,
       cy,
-      speedBonus > 0 ? `+${earned} PUZZEL + ${speedBonus} BONUS!` : `+${earned} PUZZELSTUK${earned === 1 ? "" : "KEN"}!`,
+      earned > 0 ? `+${earned} PUZZELSTUK${earned === 1 ? "" : "KEN"}!` : "BON COMPLEET!",
       "#f4c655"
     );
     customer.order = null;
@@ -3688,24 +4303,43 @@ export class PubScene extends Phaser.Scene {
       if (player.activeCustomer === customer) player.activeCustomer = null;
     });
     if (this.selectedOrderCustomer === customer) this.selectedOrderCustomer = null;
-    this.launchPuzzlePieces(customer, earned);
+    if (earned > 0) this.launchPuzzlePieces(customer, earned);
     this.say(
-      speedBonus > 0
-        ? `Bon compleet: +${earned} op het bord en +${speedBonus} bonus-puzzelstuk${speedBonus === 1 ? "" : "jes"}!`
-        : `Bon compleet: ${earned} puzzelstuk${earned === 1 ? "" : "ken"} verdiend!`,
+      earned > 0
+        ? `Bon compleet: +${earned} puzzelstuk${earned === 1 ? "" : "ken"} verdiend!`
+        : "Bon compleet!",
       "success"
     );
     if (this.tutorialActive && this.tutorialStep === 2) this.finishTutorial(true);
   }
 
+  drawVictoryStar(g, cx, cy, outerR, innerR, filled) {
+    const pts = [];
+    for (let i = 0; i < 10; i += 1) {
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 === 0 ? outerR : innerR;
+      pts.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+    }
+    g.fillStyle(filled ? 0xf4c655 : 0x2c201b, 1);
+    g.fillPoints(pts, true);
+    g.lineStyle(2, filled ? 0xfff5dc : 0x6f5742, 0.95);
+    g.strokePoints(pts, true);
+  }
+
   completeLevel() {
     this.completed = true;
-    this.aiGroupie?.bubble?.setVisible(false);
+    (this.aiGroupies ?? []).forEach((ai) => ai.bubble?.setVisible(false));
     delete document.body.dataset.phoneControls;
     this.releaseVirtualMove();
     soundEffects.playLevelComplete();
-    const levelBonus = 5;
-    const totalBank = addPuzzlePieces(levelBonus);
+    const totalBank = getPuzzleBank();
+    const served = Math.max(1, this.ordersServed);
+    const fastRatio = this.fastOrdersCount / served;
+    const calmRatio = this.onTimeOrdersCount / served;
+    const stars = calmRatio >= 0.85 && fastRatio >= 0.5 ? 3
+      : (calmRatio >= 0.55 || fastRatio >= 0.25 ? 2 : 1);
+    const starResult = saveLevelStars(this.levelIndex, stars);
+
     const isFinalLevel = this.levelIndex === LEVELS.length - 1;
     const newlyUnlockedSjaars = isFinalLevel ? unlockSjaarsMode(LEVELS.length - 1) : false;
     if (newlyUnlockedSjaars) setPlayerRole("sjaars");
@@ -3718,34 +4352,45 @@ export class PubScene extends Phaser.Scene {
     g.fillStyle(0x0c0908, 0.9);
     g.fillRect(0, 0, 1120, 720);
     g.fillStyle(0xd6a64c);
-    g.fillRoundedRect(275, 185, 570, 350, 12);
+    g.fillRoundedRect(275, 168, 570, 384, 12);
     g.fillStyle(0x181210);
-    g.fillRoundedRect(283, 193, 554, 334, 9);
-    this.add.text(560, 238, newlyUnlockedSjaars ? "GEÏNSTALLEERD ALS SJAARS!" : "DIENST GESLAAGD", {
+    g.fillRoundedRect(283, 176, 554, 368, 9);
+    this.add.text(560, 212, newlyUnlockedSjaars ? "GEÏNSTALLEERD ALS SJAARS!" : "DIENST GESLAAGD", {
       fontFamily: UI_FONT, fontSize: "15px", fontStyle: "bold", color: "#f4c655", letterSpacing: 3, resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1201);
-    this.add.text(560, 286, newlyUnlockedSjaars ? "Welkom bij SjaarsCooked!" : "De puzzel is compleet!", {
+    this.add.text(560, 254, newlyUnlockedSjaars ? "Welkom bij SjaarsCooked!" : "De puzzel is compleet!", {
       fontFamily: "Georgia, serif", fontSize: "34px", color: "#fff5e4", resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1201);
+
+    const starsG = this.add.graphics().setDepth(1202);
+    for (let s = 0; s < 3; s += 1) {
+      this.drawVictoryStar(starsG, 560 + (s - 1) * 52, 306, 19, 8.5, s < stars);
+    }
+    const ratingTitle = stars === 3 ? "3/3 STERREN · TOPDIENST!" : stars === 2 ? "2/3 STERREN · STERKE DIENST!" : "1/3 STER · DIENST GEHAALD!";
+    const bestSuffix = starResult.best > stars ? `  (BESTE: ${starResult.best}/3)` : "";
+    this.add.text(560, 342, `${ratingTitle}${bestSuffix}`, {
+      fontFamily: UI_FONT, fontSize: "12.5px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1, resolution: TEXT_RES
+    }).setOrigin(0.5).setDepth(1201);
+
     const total = Math.floor(this.elapsed);
     const duration = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-    this.add.text(560, 336, `BONNEN ${this.ordersServed}  ·  BONUS +${this.bonusPiecesEarned + levelBonus}  ·  TIJD ${duration}`, {
+    this.add.text(560, 370, `BONNEN ${this.ordersServed}  ·  SNEL ${this.fastOrdersCount}  ·  TIJD ${duration}`, {
       fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#e6d8ca", resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1201);
-    this.add.text(560, 366, `TOTAAL SALDO: ${totalBank} PUZZELSTUKJES`, {
-      fontFamily: UI_FONT, fontSize: "14px", fontStyle: "bold", color: "#f4c655", resolution: TEXT_RES
+    this.add.text(560, 396, `PUZZEL SALDO: ${totalBank} STUKS (MAX ${this.level.goal} PER LEVEL)`, {
+      fontFamily: UI_FONT, fontSize: "13.5px", fontStyle: "bold", color: "#a8d58a", resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1201);
     if (newlyUnlockedSjaars) {
-      this.add.text(560, 398, "Je draagt nu het Lid-tenue en een eigen Groupie serveert de zaal. Wissel vrij in het menu!", {
+      this.add.text(560, 422, "Je draagt nu het Lid-tenue en een eigen Groupie serveert de zaal. Wissel vrij in het menu!", {
         fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#a8d58a", align: "center", wordWrap: { width: 500 }, resolution: TEXT_RES
       }).setOrigin(0.5).setDepth(1201);
     }
 
     const hasNext = this.levelIndex < LEVELS.length - 1;
     const devReturn = isDevReturnActive();
-    const shopBtn = this.add.rectangle(445, 452, 205, 48, 0x261412)
+    const shopBtn = this.add.rectangle(445, 468, 205, 46, 0x261412)
       .setStrokeStyle(1.5, 0xd6a64c).setDepth(1201).setInteractive({ useHandCursor: true });
-    this.add.text(445, 452, "PUZZELWINKEL", {
+    this.add.text(445, 468, "PUZZELWINKEL", {
       fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1, resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1202);
     shopBtn.on("pointerdown", () => {
@@ -3761,9 +4406,9 @@ export class PubScene extends Phaser.Scene {
     });
 
     const nextLabel = hasNext ? "VOLGEND LEVEL" : (devReturn ? "TERUG NAAR DEV" : "TERUG NAAR MENU");
-    const button = this.add.rectangle(675, 452, 205, 48, 0x8e1916)
+    const button = this.add.rectangle(675, 468, 205, 46, 0x8e1916)
       .setStrokeStyle(1.8, 0xe84f3b).setDepth(1201).setInteractive({ useHandCursor: true });
-    this.add.text(675, 452, nextLabel, {
+    this.add.text(675, 468, nextLabel, {
       fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#fff5df", letterSpacing: 1, resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1202);
     button.on("pointerdown", () => {
@@ -3784,7 +4429,7 @@ export class PubScene extends Phaser.Scene {
     });
 
     if (devReturn && hasNext) {
-      const devBtn = this.add.text(560, 502, "TERUG NAAR DEV DASHBOARD", {
+      const devBtn = this.add.text(560, 518, "TERUG NAAR DEV DASHBOARD", {
         fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#f4c655",
         backgroundColor: "#140e0d", padding: { x: 10, y: 4 }, resolution: TEXT_RES
       }).setOrigin(0.5).setDepth(1202).setInteractive({ useHandCursor: true });
@@ -3816,13 +4461,16 @@ export class PubScene extends Phaser.Scene {
       this.pauseControlsTitle = this.add.text(560, 282, "BESTURING", {
         fontFamily: UI_FONT, fontSize: "10px", fontStyle: "bold", color: "#f4c655", letterSpacing: 2, resolution: TEXT_RES
       }).setOrigin(0.5).setDepth(1102);
+      const sprintNote = this.sprintUnlocked
+        ? (this.isPhoneHud ? " · SPRINT = sprint" : this.playerCount === 2 ? " · L/R-Shift = sprint" : " · Shift = sprint")
+        : "";
       const controlsCopy = this.isPhoneHud
-        ? "Joystick links: lopen · Knop rechts: BEDIEN\nTik links op een bon om focus te wisselen"
+        ? `Joystick links: lopen · BEDIEN · DUW = wegduwen${sprintNote}\nTik links op een bon om focus te wisselen`
         : this.playerCount === 2
-          ? "Speler 1: WASD = lopen · Spatie = bedienen\nSpeler 2: Pijltjes = lopen · Enter = bedienen · Esc = pauze"
-          : "WASD of pijltjestoetsen = lopen · Spatie = bedienen\nKlik op een bon of druk Esc om te pauzeren";
+          ? `Speler 1: WASD + Spatie · E = duwen · Speler 2: Pijltjes + Enter · / = duwen${sprintNote}\nEsc = pauze`
+          : `WASD of pijltjestoetsen = lopen · Spatie = bedienen · E = duwen${sprintNote}\nKlik op een bon of druk Esc om te pauzeren`;
       this.pauseControlsBody = this.add.text(560, 318, controlsCopy, {
-        fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#f0e5d7",
+        fontFamily: UI_FONT, fontSize: "11.5px", fontStyle: "bold", color: "#f0e5d7",
         align: "center", lineSpacing: 6, wordWrap: { width: 452 }, resolution: TEXT_RES
       }).setOrigin(0.5).setDepth(1102);
 

@@ -156,6 +156,16 @@ class SoundEffects {
       this.tone(1660, 0.06, { type: "triangle", volume: 0.075, delay: offset + 0.04 });
     });
   }
+
+  playPush() {
+    this.tone(155, 0.09, { type: "triangle", volume: 0.09, endFreq: 85 });
+    this.noiseBurst(0.08, { filterFreq: 650, q: 1.1, volume: 0.06 });
+  }
+
+  playSprint() {
+    this.tone(360, 0.09, { type: "sine", volume: 0.065, endFreq: 720 });
+    this.noiseBurst(0.1, { filterFreq: 2200, q: 1.2, volume: 0.04 });
+  }
 }
 
 export const soundEffects = new SoundEffects();
