@@ -6,13 +6,22 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 
 app.use((req, res, next) => {
-  const match = req.path.match(/^\/groupiecooked(\/.*)?$/i);
-  if (match && !req.path.startsWith('/GroupieCooked/')) {
-    const rest = match[1] || '/';
+  const groupieMatch = req.path.match(/^\/groupiecooked(\/.*)?$/i);
+  if (groupieMatch && !req.path.startsWith('/GroupieCooked/')) {
+    const rest = groupieMatch[1] || '/';
     const suffix = rest.startsWith('/') ? rest : `/${rest}`;
     const queryIndex = req.originalUrl.indexOf('?');
     const query = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : '';
     return res.redirect(301, `/GroupieCooked${suffix}${query}`);
+  }
+
+  const clickerMatch = req.path.match(/^\/astarte-?bier-?(?:clicker|kliker|klikker)(\/.*)?$/i);
+  if (clickerMatch && !req.path.startsWith('/AstarteBierClicker/')) {
+    const rest = clickerMatch[1] || '/';
+    const suffix = rest.startsWith('/') ? rest : `/${rest}`;
+    const queryIndex = req.originalUrl.indexOf('?');
+    const query = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : '';
+    return res.redirect(301, `/AstarteBierClicker${suffix}${query}`);
   }
   next();
 });

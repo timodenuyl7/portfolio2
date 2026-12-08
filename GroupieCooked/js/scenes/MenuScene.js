@@ -402,6 +402,25 @@ export class MenuScene extends Phaser.Scene {
       soundEffects.playPop();
       this.showHelp();
     });
+
+    if (sjaarsUnlocked) {
+      const nextGameLink = this.add.text(width / 2, 650, "Bekijk ons volgende spel: Astarte Bier Clicker →", {
+        fontFamily: UI_FONT,
+        fontSize: "12.5px",
+        fontStyle: "italic",
+        color: "#d6a64c",
+        resolution: TEXT_RES
+      })
+        .setOrigin(0.5)
+        .setInteractive({ useHandCursor: true });
+
+      nextGameLink.on("pointerover", () => nextGameLink.setColor("#fff5e4"));
+      nextGameLink.on("pointerout", () => nextGameLink.setColor("#d6a64c"));
+      nextGameLink.on("pointerdown", () => {
+        soundEffects.playPop();
+        window.location.href = "../AstarteBierClicker/";
+      });
+    }
   }
 
   syncMenuBackdropBand(bandTop, bandBottom) {

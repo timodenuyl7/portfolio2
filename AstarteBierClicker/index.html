@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Astarte Bier Clicker (Bier Klikker) — Het Goddelijke Dispuut Astarte</title>
+  <meta
+    name="description"
+    content="Astarte Bier Clicker (ook wel Astarte bier klikker): klik voor biertjes bij Het Goddelijke Dispuut Astarte in Eindhoven, stuur lopende Groupies op pad, laat dorstige Leden meeklikken en bouw de zwart-rode Bouwval Tap uit tot 3 taps."
+  />
+  <meta
+    name="keywords"
+    content="Astarte Bier Clicker, Astarte bier klikker, astarte bier klikker, bier klikker, Het dispuut Astarte, Het Goddelijke Dispuut Astarte, Eindhoven dispuut, Groupies, Bouwval Tap, GroupieCooked"
+  />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://timodenuyl.nl/AstarteBierClicker/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Astarte Bier Clicker — De Astarte Bier Klikker" />
+  <meta
+    property="og:description"
+    content="Speel Astarte Bier Clicker (Astarte bier klikker): tap pilsjes, zet lopende Groupies en dorstige Leden aan het werk en schaal de zwart-rode Bouwval Tap op naar 3 kranen."
+  />
+  <meta property="og:url" content="https://timodenuyl.nl/AstarteBierClicker/" />
+  <meta property="og:locale" content="nl_NL" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "VideoGame",
+      "name": "Astarte Bier Clicker",
+      "alternateName": ["Astarte Bier Klikker", "Astarte bier klikker"],
+      "url": "https://timodenuyl.nl/AstarteBierClicker/",
+      "inLanguage": "nl",
+      "genre": "Clicker / Idle Game",
+      "description": "Klik voor biertjes bij Het Goddelijke Dispuut Astarte met lopende Groupies, dorstige Leden en de zwart-rode Bouwval Tap.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "Het Goddelijke Dispuut Astarte"
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-backdrop" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-title">Astarte Bier Clicker</span>
+    </div>
+    <p class="topbar-subtitle">Het Goddelijke Dispuut Astarte · De GroupieBar · Eindhoven</p>
+    <div class="topbar-actions">
+      <button id="sound-toggle" class="action-btn" type="button" aria-pressed="false">
+        Geluid: Aan
+      </button>
+      <button id="reset-open-btn" class="action-btn action-btn-muted" type="button">
+        Opnieuw
+      </button>
+    </div>
+  </header>
+
+  <main class="game-layout">
+    <div class="arena-grid">
+      <!-- Kolom 1: Klikglas + Orbiting Dorstige Leden -->
+      <section id="clicker-panel" class="panel clicker-panel" aria-label="Biertap gebied">
+        <div id="beer-flow-backdrop" class="beer-flow-backdrop" aria-hidden="true"></div>
+
+        <div class="counter-block">
+          <p class="eyebrow">Huidige Tapstand</p>
+          <h1 class="beer-counter-line">
+            <output id="beer-count" class="tabular">0</output>
+            <span class="beer-unit">biertjes</span>
+          </h1>
+          <p class="rate-summary tabular">
+            <span id="bps-count">0</span> per seconde ·
+            <span id="cpc-count">1</span> per klik ·
+            <span id="total-count">0</span> totaal getapt
+          </p>
+
+          <div class="fever-wrap" aria-live="polite">
+            <div class="fever-head">
+              <span id="fever-label" class="fever-label">Tap-Koorts · Klik snel door</span>
+              <span id="combo-label" class="combo-label tabular">Reeks x0</span>
+            </div>
+            <div class="fever-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="fever-label">
+              <div id="fever-fill" class="fever-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="beer-stage" class="beer-stage">
+          <div class="beer-sunburst" aria-hidden="true"></div>
+          <div id="orbit-leden" class="orbit-leden" aria-hidden="true"></div>
+          <button
+            id="beer-btn"
+            class="beer-button"
+            type="button"
+            aria-label="Klik om een biertje te tappen"
+          ></button>
+          <div id="float-layer" class="float-layer" aria-hidden="true"></div>
+        </div>
+
+        <p id="milestone-toast" class="milestone-toast" aria-live="polite" hidden></p>
+
+        <p class="click-hint">
+          Klik op het Astarte-glas of gebruik de spatiebalk in deze Astarte bier klikker · Dorstige Leden klikken automatisch mee
+        </p>
+      </section>
+
+      <!-- Kolom 2: De Astarte Bar Visuals -->
+      <section class="panel bar-panel" aria-label="Live overzicht van de bar">
+        <header class="panel-header">
+          <div>
+            <p class="eyebrow">Zaaloverzicht</p>
+            <h2 class="panel-title">De Astarte Bar</h2>
+          </div>
+          <span id="bar-status-note" class="panel-meta tabular">Lege bar</span>
+        </header>
+
+        <div class="bay-stack">
+          <div class="bar-bay">
+            <div class="bay-head">
+              <h3 class="bay-title">Lopende Groupies</h3>
+              <p id="groupie-meta" class="bay-meta tabular">0 actief · Standaard</p>
+            </div>
+            <div id="groupie-lane" class="visual-lane groupie-lane" aria-live="off"></div>
+          </div>
+
+          <div class="bar-bay">
+            <div class="bay-head">
+              <h3 class="bay-title">Dorstige Leden</h3>
+              <p id="lid-meta" class="bay-meta tabular">0 aan de bar · Normale dorst</p>
+            </div>
+            <div id="lid-lane" class="visual-lane lid-lane" aria-live="off"></div>
+          </div>
+
+          <div class="bar-bay bay-tap">
+            <div class="bay-head">
+              <h3 class="bay-title">Bouwval Tap</h3>
+              <p id="tap-meta" class="bay-meta tabular">0 geplaatst · 1 tap per zuil</p>
+            </div>
+            <div id="bouwval-visual" class="tap-stage"></div>
+          </div>
+
+          <div class="bar-bay">
+            <div class="bay-head">
+              <h3 class="bay-title">Dispuutshuis</h3>
+              <p id="dispuutshuis-meta" class="bay-meta tabular">0 huizen · Bierhalende foeten</p>
+            </div>
+            <div id="dispuutshuis-visual" class="venue-stage"></div>
+          </div>
+
+          <div class="bar-bay">
+            <div class="bay-head">
+              <h3 class="bay-title">De Soos</h3>
+              <p id="soos-meta" class="bay-meta tabular">0 actief · Het witte gebouw vol tappers</p>
+            </div>
+            <div id="soos-visual" class="venue-stage soos-stage"></div>
+          </div>
+
+          <div class="bar-bay">
+            <div class="bay-head">
+              <h3 class="bay-title">Heel Stratum</h3>
+              <p id="stratum-meta" class="bay-meta tabular">0 rondes · Stratumseind</p>
+            </div>
+            <div id="stratum-visual" class="venue-stage"></div>
+          </div>
+
+          <div class="bar-bay">
+            <div class="bay-head">
+              <h3 class="bay-title">De Bierfabriek</h3>
+              <p id="bierfabriek-meta" class="bay-meta tabular">0 fabrieken · Industriële tap</p>
+            </div>
+            <div id="bierfabriek-visual" class="venue-stage"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Kolom 3: Tap-winkel -->
+      <aside class="panel shop-panel" aria-label="Tap-winkel">
+        <header class="panel-header">
+          <div>
+            <p class="eyebrow">Uitbreiden</p>
+            <h2 class="panel-title">Tap-winkel</h2>
+          </div>
+          <span id="shop-upgrades-left" class="panel-meta tabular">0 upgrades klaar</span>
+        </header>
+
+        <div class="shop-section">
+          <h3 class="shop-subheading">Upgrades</h3>
+          <div id="upgrades-list" class="upgrades-list"></div>
+        </div>
+
+        <div class="shop-section">
+          <div class="shop-section-head">
+            <h3 class="shop-subheading">Personeel &amp; Tap</h3>
+            <div class="qty-switch" role="group" aria-label="Aantal per aankoop">
+              <button type="button" class="qty-btn is-active" data-qty="1" aria-pressed="true">1x</button>
+              <button type="button" class="qty-btn" data-qty="10" aria-pressed="false">10x</button>
+              <button type="button" class="qty-btn" data-qty="100" aria-pressed="false">100x</button>
+            </div>
+          </div>
+          <div id="generators-list" class="generators-list"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="reset-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+    <div class="modal-card">
+      <h2 id="reset-modal-title" class="modal-title">Spel opnieuw beginnen?</h2>
+      <p class="modal-body">
+        Alle getapte biertjes, lopende Groupies, dorstige Leden en Bouwval Tap upgrades worden gewist.
+      </p>
+      <div class="modal-actions">
+        <button id="reset-cancel" class="action-btn action-btn-muted" type="button">Annuleren</button>
+        <button id="reset-confirm" class="action-btn action-btn-danger" type="button">Ja, reset alles</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
