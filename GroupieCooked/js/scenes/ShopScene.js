@@ -84,9 +84,10 @@ export class ShopScene extends Phaser.Scene {
     });
 
     if (this.returnTo === "nextLevel") {
-      this.addButton(width / 2 + 140, 650, 230, "VOLGEND LEVEL INDELEN", 0x8e1916, () => {
+      const canCustomLayout = this.level >= 3;
+      this.addButton(width / 2 + 140, 650, 230, canCustomLayout ? "VOLGEND LEVEL INDELEN" : "VOLGEND LEVEL SPELEN", 0x8e1916, () => {
         soundEffects.playPop();
-        this.scene.start("layout", {
+        this.scene.start(canCustomLayout ? "layout" : "pub", {
           level: this.level,
           deviceMode: this.deviceMode,
           playerCount: this.playerCount,

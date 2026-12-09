@@ -305,6 +305,21 @@ export function getUnlockedLevelIndex(maxLevel = 6) {
   }
 }
 
+export function isTutorialComplete() {
+  try {
+    return localStorage.getItem(TUTORIAL_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setTutorialComplete(done = true) {
+  try {
+    if (done) localStorage.setItem(TUTORIAL_KEY, "1");
+    else localStorage.removeItem(TUTORIAL_KEY);
+  } catch { /* ignore */ }
+}
+
 export function isSjaarsUnlocked() {
   try {
     return localStorage.getItem(SJAARS_UNLOCKED_KEY) === "1";

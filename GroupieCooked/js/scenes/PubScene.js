@@ -107,12 +107,12 @@ export class PubScene extends Phaser.Scene {
 
   getDifficultyLevel(baseLevel, playerCount) {
     if (playerCount === 2) {
-      const customers = Math.min(12, baseLevel.customers + 2);
+      const customers = baseLevel.customers === 1 ? 1 : Math.min(12, baseLevel.customers + 2);
       return {
         ...baseLevel,
         customers,
         startingOrders: Math.min(customers, baseLevel.startingOrders + 1),
-        maxActiveOrders: Math.min(customers, baseLevel.maxActiveOrders + 2),
+        maxActiveOrders: Math.min(12, baseLevel.maxActiveOrders + 2),
         orderDelay: [
           Math.max(3, Math.round(baseLevel.orderDelay[0] * 0.6)),
           Math.max(5, Math.round(baseLevel.orderDelay[1] * 0.6))
@@ -186,7 +186,8 @@ export class PubScene extends Phaser.Scene {
           : "Loop naar een Lid en druk op spatie om de bestelling op te nemen.";
     this.feedbackTone = "neutral";
     this.feedbackTime = 5;
-    this.tutorialActive = data.tutorialEnabled === true;
+    this.tutorialEnabled = data.tutorialEnabled === true;
+    this.tutorialActive = false;
     this.tutorialStep = 0;
     this.phoneTutorialMessage = "";
     this.phonePromptLabel = "BEDIEN";
@@ -204,9 +205,27 @@ export class PubScene extends Phaser.Scene {
     this.hasUsedPhone = false;
     this.hasPushedCustomer = false;
     this.hasDanced = false;
-    this.milestoneTipsShown = { p5: false, p10: false, p12: false, p15: false, p16: false };
-    this.levelMidTipShown = false;
-    this.levelMidTipAtElapsed = Phaser.Math.FloatBetween(24, 38);
+    this.hasSelectedOrderMat = false;
+    this.bumpedCustomerCount = 0;
+    this.lastBumpedCustomer = null;
+    this.barBlockadeStarted = false;
+    this.firstSnackOrderGiven = false;
+    this.phoneIntroShown = false;
+    this.phoneRemindShown = false;
+    this.reactiveTipsShown = {
+      acceptFirst: false,
+      arrowSide: false,
+      multiOrder: false,
+      tray: false,
+      barBlockade: false,
+      bumpPush: false,
+      glassMatch: false,
+      snacksIntro: false,
+      fryerWarn: false,
+      dance: false,
+      orderMat: false,
+      afvalbak: false
+    };
     this.activeTipUntil = 0;
     this.firstConsequenceExplained = false;
     this.latePenaltiesCount = 0;
@@ -893,33 +912,58 @@ export class PubScene extends Phaser.Scene {
     this.addSolidObstacle(station.col, station.row, false);
   }
 
-  drawGlass(g, x, y, productId, fillAmount = 0, scale = 1) {
+  drawGlass(g, x, y, productId, fillAmount = 0, scale = 1, outlineColor = 0xe8edda) {
     const shape = {
-      pils: { height: 15, top: 5, bottom: 4, outline: [[-5, -15], [5, -15], [4, 0], [-4, 0]] },
-      tulip: { height: 15, top: 7, bottom: 4, outline: [[-6, -15], [6, -15], [5, -11], [3, -8], [5, 0], [-5, 0], [-3, -8], [-5, -11]] },
-      weizen: { height: 21, top: 5, bottom: 8, outline: [[-5, -21], [5, -21], [8, 0], [-8, 0]] },
-      chalice: { height: 14, top: 8, bottom: 3, outline: [[-8, -14], [8, -14], [5, -6], [3, -3], [3, 0], [-3, 0], [-3, -3], [-5, -6]] },
-      shot: { height: 9, top: 5, bottom: 4, outline: [[-5, -9], [5, -9], [4, 0], [-4, 0]] }
+      pils: {
+        height: 16, top: 4.8, bowlBottom: 0, noFoam: false,
+        outline: [[-4.8, -16], [4.8, -16], [3.4, 0], [-3.4, 0]]
+      },
+      tulip: {
+        height: 16, top: 5.5, bowlBottom: -4.2, noFoam: false,
+        outline: [
+          [-5.5, -16], [5.5, -16], [6.8, -10], [4.4, -5], [1.6, -4], [1.6, -1.5], [4.8, 0],
+          [-4.8, 0], [-1.6, -1.5], [-1.6, -4], [-4.4, -5], [-6.8, -10]
+        ]
+      },
+      weizen: {
+        height: 21, top: 6.2, bowlBottom: 0, noFoam: false,
+        outline: [[-6.2, -21], [6.2, -21], [5.6, -14], [3.5, -6], [4.8, 0], [-4.8, 0], [-3.5, -6], [-5.6, -14]]
+      },
+      chalice: {
+        height: 15, top: 7.8, bowlBottom: -5.5, noFoam: false,
+        outline: [
+          [-7.8, -15], [7.8, -15], [6.6, -8], [2.2, -5.5], [1.6, -5.5], [1.6, -1.5], [5.4, 0],
+          [-5.4, 0], [-1.6, -1.5], [-1.6, -5.5], [-2.2, -5.5], [-6.6, -8]
+        ]
+      },
+      shot: {
+        height: 9.5, top: 5.6, bowlBottom: 0, noFoam: true,
+        outline: [[-5.6, -9.5], [5.6, -9.5], [4.2, 0], [-4.2, 0]]
+      }
     }[PRODUCTS[productId].glassShape];
     const points = shape.outline.map(([dx, dy]) => ({ x: x + dx * scale, y: y + dy * scale }));
-    g.fillStyle(0xe4eee0, 0.22);
+    const isDarkOutline = outlineColor !== 0xe8edda;
+    g.fillStyle(isDarkOutline ? 0xd9e4d5 : 0xe4eee0, isDarkOutline ? 0.45 : 0.22);
     g.fillPoints(points, true);
     if (fillAmount > 0) {
       const amount = Phaser.Math.Clamp(fillAmount, 0, 1);
-      const liquidY = y - shape.height * amount * scale;
-      const liquidHalf = (shape.bottom + (shape.top - shape.bottom) * amount) * scale;
-      const baseHalf = shape.bottom * scale;
-      g.fillStyle(PRODUCTS[productId].color, 0.98);
-      g.fillPoints([
-        { x: x - liquidHalf, y: liquidY }, { x: x + liquidHalf, y: liquidY },
-        { x: x + baseHalf, y }, { x: x - baseHalf, y }
-      ], true);
-      if (amount > 0.93) {
+      const bowlBottomY = y + shape.bowlBottom * scale;
+      const liquidTopY = bowlBottomY + (y - shape.height * scale - bowlBottomY) * amount;
+      const liquidPoly = this.clipHeartBand(points, liquidTopY, bowlBottomY);
+      if (liquidPoly.length >= 3) {
+        g.fillStyle(PRODUCTS[productId].color, 0.98);
+        g.fillPoints(liquidPoly, true);
+      }
+      if (amount > 0.93 && !shape.noFoam) {
         g.fillStyle(0xfff6df, 0.98);
-        g.fillEllipse(x, liquidY, shape.top * 1.7 * scale, 4 * scale);
+        g.fillEllipse(x, liquidTopY, shape.top * 1.65 * scale, 4 * scale);
+        if (isDarkOutline) {
+          g.lineStyle(1 * scale, 0xc7b18a, 0.75);
+          g.strokeEllipse(x, liquidTopY, shape.top * 1.65 * scale, 4 * scale);
+        }
       }
     }
-    g.lineStyle(1.5 * scale, 0xe8edda, 0.95);
+    g.lineStyle(1.4 * scale, outlineColor, 0.95);
     g.strokePoints(points, true);
   }
 
@@ -1183,7 +1227,8 @@ export class PubScene extends Phaser.Scene {
         cooldown: 0.15 + aiIndex * 0.12,
         sprintRemaining: 0,
         sprintCooldownRemaining: 0,
-        sprintDustTimer: 0
+        sprintDustTimer: 0,
+        introBubbleUntil: this.isSjaars && this.levelIndex === 0 && aiIndex === 0 && this.tutorialEnabled ? 8.5 : 0
       };
       this.aiGroupies.push(ai);
       this.placeCharacter(character, grid);
@@ -1460,6 +1505,12 @@ export class PubScene extends Phaser.Scene {
 
       const target = partialCandidates[0];
       if (!target) {
+        if (ai.index === 0 && (ai.introBubbleUntil ?? 0) > this.elapsed) {
+          ai.bubble.setText("Jij tapt & bakt achter de bar Sjaars — ik neem de bonnen op en ren door de zaal!");
+          ai.bubble.setVisible(true);
+          this.drawAiGroupieVisuals(ai);
+          return;
+        }
         ai.bubble.setVisible(false);
         return;
       }
@@ -1956,6 +2007,14 @@ export class PubScene extends Phaser.Scene {
           customer.arriving = false;
           customer.arrived = true;
           this.refreshBubble(customer);
+          if (this.levelIndex === 3 && this.baseLevel.customers === 1 && index === 0 && !this.hasUsedPhone && !this.phoneIntroShown) {
+            this.phoneIntroShown = true;
+            this.time.delayedCall(900, () => {
+              if (!this.completed && !this.hasUsedPhone) {
+                this.showMemberTip("Hé, waar is de rest van de Leden? Kun je ze even bellen met de telefoon achter de bar?", customer, true);
+              }
+            });
+          }
         }
       });
     });
@@ -1966,7 +2025,14 @@ export class PubScene extends Phaser.Scene {
     const pool = [...this.level.drinks, ...this.level.snacks];
     const min = Math.min(this.level.orderMin ?? 1, this.level.orderSize);
     const count = Phaser.Math.Between(min, this.level.orderSize);
-    return { items: Array.from({ length: count }, () => ({ productId: Phaser.Utils.Array.GetRandom(pool), prepared: false, delivered: false })) };
+    const items = Array.from({ length: count }, () => ({ productId: Phaser.Utils.Array.GetRandom(pool), prepared: false, delivered: false }));
+    if (this.levelIndex === 4 && this.level.snacks?.length && !this.firstSnackOrderGiven) {
+      this.firstSnackOrderGiven = true;
+      if (!items.some((item) => PRODUCTS[item.productId].kind === "snack")) {
+        items[items.length - 1].productId = this.level.snacks.includes("frikandel") ? "frikandel" : this.level.snacks[0];
+      }
+    }
+    return { items };
   }
 
   refreshBubble(customer) {
@@ -2027,7 +2093,7 @@ export class PubScene extends Phaser.Scene {
       Phaser.Math.Clamp(x + outward * 86, this.isPhoneHud ? 156 : 128, this.isPhoneHud ? 964 : 992),
       Phaser.Math.Clamp(y - 46, this.isPhoneHud ? 120 : 108, this.isPhoneHud ? 556 : 580)
     );
-    customer.iconBubble.setPosition(x, Math.max(y - 108, this.isPhoneHud ? 118 : 114));
+    customer.iconBubble.setPosition(x, Math.max(y - 112, this.isPhoneHud ? 124 : 120));
   }
 
   drawThoughtIcons(customer) {
@@ -2036,12 +2102,12 @@ export class PubScene extends Phaser.Scene {
     if (!customer.order?.items?.length) return;
     const waitRatio = Phaser.Math.Clamp(customer.wait / Math.max(1, this.level.angerThreshold), 0, 1);
     const barColor = waitRatio >= 0.85 ? 0xe84f3b : waitRatio >= 0.55 ? 0xf4c655 : 0x7cb875;
-    const boxTop = -22;
-    const boxHeight = 38;
     const bgColor = customer.accepted ? 0xfff3d9 : 0xfaf0dc;
     const borderColor = waitRatio >= 0.85 ? 0xe84f3b : (customer.accepted ? 0xd6a64c : 0x574b3a);
 
     if (!customer.accepted) {
+      const boxTop = -22;
+      const boxHeight = 38;
       const width = 46;
       g.fillStyle(0x120c0a, 0.28);
       g.fillRoundedRect(-width / 2 + 2, boxTop + 3, width, boxHeight, 9);
@@ -2075,9 +2141,12 @@ export class PubScene extends Phaser.Scene {
       return;
     }
 
+    const boxTop = -31;
+    const boxHeight = 47;
     const pendingItems = customer.order.items.filter((item) => !item.delivered);
     const items = pendingItems.length ? pendingItems : customer.order.items;
-    const width = Math.max(items.length * 25 + 16, 44);
+    const itemStep = 28;
+    const width = Math.max(items.length * itemStep + 18, 48);
 
     g.fillStyle(0x120c0a, 0.28);
     g.fillRoundedRect(-width / 2 + 2, boxTop + 3, width, boxHeight, 9);
@@ -2090,35 +2159,18 @@ export class PubScene extends Phaser.Scene {
     g.fillCircle(-width / 2 + 3, boxTop + boxHeight + 9, 2.2);
 
     items.forEach((item, index) => {
-      const x = -((items.length - 1) * 25) / 2 + index * 25;
-      const y = -6;
+      const x = -((items.length - 1) * itemStep) / 2 + index * itemStep;
       const product = PRODUCTS[item.productId];
       if (product.kind === "snack") {
-        g.fillStyle(0xe4c078);
-        g.fillEllipse(x, y + 2, 19, 11);
-        g.fillStyle(product.color);
-        g.fillRoundedRect(x - 7, y - 2, 14, 5, 3);
-        g.fillStyle(0x7d4230);
-        g.fillRect(x - 6, y + 1, 12, 2);
+        this.drawSnackShape(g, x, -7, item.productId, "snack", 0.82);
         return;
       }
-      g.fillStyle(product.color);
-      if (item.productId === "weizen") {
-        g.fillPoints([{ x: x - 5, y: y - 8 }, { x: x + 5, y: y - 8 }, { x: x + 7, y: y + 7 }, { x: x - 7, y: y + 7 }], true);
-      } else if (item.productId === "tripel") {
-        g.fillPoints([{ x: x - 7, y: y - 7 }, { x: x + 7, y: y - 7 }, { x: x + 4, y: y + 2 }, { x: x + 2, y: y + 4 }, { x: x + 2, y: y + 7 }, { x: x - 2, y: y + 7 }, { x: x - 2, y: y + 4 }, { x: x - 4, y: y + 2 }], true);
-      } else {
-        g.fillRoundedRect(x - 5, y - 7, 10, 15, 2);
-      }
-      g.fillStyle(0xfff7df, 0.95);
-      g.fillEllipse(x, y - 6, 9, 4);
-      g.lineStyle(1, 0x7f725d, 0.9);
-      g.strokeRect(x - 6, y - 8, 12, 17);
+      this.drawGlass(g, x, 2, item.productId, 1, 1.12, 0x3b2d26);
     });
 
     const barWidth = width - 12;
     const barX = -barWidth / 2;
-    const barY = 7;
+    const barY = 8;
     g.fillStyle(0x281e1a, 0.92);
     g.fillRoundedRect(barX, barY, barWidth, 5, 2);
     const fillRatio = 1 - waitRatio;
@@ -2138,8 +2190,6 @@ export class PubScene extends Phaser.Scene {
     this.orderMatLabels = [];
     this.orderMatCards = [];
     if (this.isPhoneHud) {
-      if (this.tutorialActive) this.setTutorialStep(0);
-      else this.showSjaarsIntroIfNeeded();
       this.syncPhoneHud(true);
       return;
     }
@@ -2218,19 +2268,6 @@ export class PubScene extends Phaser.Scene {
     this.feedbackText = this.add.text(560, 634, "", {
       fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#f5d477", backgroundColor: "#160f0e", padding: { x: 12, y: 6 }, resolution: TEXT_RES
     }).setOrigin(0.5).setDepth(1001).setVisible(false);
-    this.tutorialPanel = this.add.rectangle(560, 592, 650, 54, 0x160f0e, 0.96)
-      .setStrokeStyle(1.5, 0xe84f3b).setDepth(1004).setVisible(this.tutorialActive);
-    this.tutorialText = this.add.text(522, 592, "", {
-      fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#fff0d4", align: "center",
-      wordWrap: { width: 540 }, resolution: TEXT_RES
-    }).setOrigin(0.5).setDepth(1005).setVisible(this.tutorialActive);
-    this.tutorialSkip = this.add.text(840, 592, "OVERSLAAN", {
-      fontFamily: UI_FONT, fontSize: "9px", fontStyle: "bold", color: "#f4c655", resolution: TEXT_RES
-    }).setOrigin(0.5).setDepth(1006).setInteractive({ useHandCursor: true }).setVisible(this.tutorialActive);
-    this.tutorialSkip.on("pointerdown", () => {
-      if (this.tutorialActive) this.finishTutorial(false);
-      else this.dismissSjaarsIntro();
-    });
 
     this.sprintHudButtons = [];
     if (this.sprintUnlocked) {
@@ -2261,8 +2298,6 @@ export class PubScene extends Phaser.Scene {
     }
 
     this.drawPuzzle();
-    if (this.tutorialActive) this.setTutorialStep(0);
-    else this.showSjaarsIntroIfNeeded();
   }
 
   syncFloatingBannerFrame(graphic, textObj, borderColor = 0xe84f3b) {
@@ -2321,78 +2356,13 @@ export class PubScene extends Phaser.Scene {
     this.hudPieces?.setText(`PUZZEL  ${this.formatPuzzleCount(this.pieces)}${pending} / ${this.level.goal}  ·  SALDO: ${getPuzzleBank()}`);
   }
 
-  showSjaarsIntroIfNeeded() {
-    if (!this.isSjaars || this.levelIndex !== 0 || this.tutorialActive) return;
-    const msg = "SjaarsCooked Level 1: De Groupie neemt bestellingen op en brengt alles rond, maar tapt NIET zelf! Tap & bak achter de bar en zet het klaar op de bar.";
-    this.phoneTutorialMessage = msg;
-    if (!this.isPhoneHud) {
-      this.tutorialPanel?.setVisible(true);
-      this.tutorialText?.setText(msg).setVisible(true);
-      this.tutorialSkip?.setText("BEGREPEN").setVisible(true);
-    } else {
-      this.syncPhoneHud(true);
-    }
-    this.sjaarsIntroDismissTimer?.remove(false);
-    this.sjaarsIntroDismissTimer = this.time.delayedCall(14000, () => this.dismissSjaarsIntro());
-  }
-
   dismissSjaarsIntro() {
-    this.sjaarsIntroDismissTimer?.remove(false);
-    this.sjaarsIntroDismissTimer = null;
-    if (this.tutorialActive) return;
     this.phoneTutorialMessage = "";
-    this.tutorialPanel?.setVisible(false);
-    this.tutorialText?.setVisible(false);
-    this.tutorialSkip?.setVisible(false);
-    if (this.isPhoneHud) this.syncPhoneHud(true);
   }
 
-  setTutorialStep(step) {
-    this.tutorialStep = step;
-    const action = this.deviceMode === "phone" ? "BEDIEN" : this.playerCount === 2 ? "SPATIE/ENTER" : "SPATIE";
-    const instructions = this.isSjaars
-      ? [
-        `1/3  SjaarsCooked: De Groupie neemt bestellingen op en brengt ze rond, maar tapt NIET zelf! Loop naar de tap of frituur.`,
-        `2/3  Pak een glas en tap bier (of bak snacks) achter de bar. Zet volle drankjes op de bar — de Groupie pakt ze zelf op!`,
-        `3/3  De Groupie bezorgt bij het wachtende Lid (of help zelf mee met ${action}). Samen naar 20 puzzelstukjes!`
-      ]
-      : [
-        `1/3  Loop naar een Lid en druk op ${action} om op te nemen. Met de telefoon op de bar bel je extra Leden!`,
-        `2/3  Pak een glas en tap bier (of frituur snacks). Tip: pak het bierblad achter de bar voor tot ${this.trayCapacity} biertjes tegelijk!`,
-        `3/3  Serveer met ${action} bij het wachtende Lid — via het bierblad of de bar gaat dat extra snel!`
-      ];
-    this.phoneTutorialMessage = instructions[step];
-    this.tutorialText?.setText(instructions[step]);
-    if (this.isPhoneHud) this.syncPhoneHud();
-  }
-
-  finishTutorial(showThanks) {
-    if (!this.tutorialActive) return;
+  finishTutorial() {
     this.tutorialActive = false;
-    this.tutorialSkip?.setVisible(false);
-    try {
-      localStorage.setItem("groupieCookedTutorialComplete", "1");
-    } catch (error) {
-      console.warn("Could not save GroupieCooked tutorial progress.", error);
-    }
-    if (!showThanks) {
-      this.phoneTutorialMessage = "";
-      this.tutorialPanel?.setVisible(false);
-      this.tutorialText?.setVisible(false);
-      if (this.isPhoneHud) this.syncPhoneHud();
-      return;
-    }
-    this.phoneTutorialMessage = this.isSjaars
-      ? "Goed gedaan! Jij tapt en frituurt achter de bar; de Groupie neemt bestellingen op en brengt alles rond!"
-      : "Goed gedaan! Gebruik het bierblad voor meerdere biertjes en de telefoon voor extra Leden om 20 stukjes te halen.";
-    this.tutorialText?.setText(this.phoneTutorialMessage);
-    if (this.isPhoneHud) this.syncPhoneHud();
-    this.time.delayedCall(5500, () => {
-      this.phoneTutorialMessage = "";
-      this.tutorialPanel?.setVisible(false);
-      this.tutorialText?.setVisible(false);
-      if (this.isPhoneHud) this.syncPhoneHud();
-    });
+    this.phoneTutorialMessage = "";
   }
 
   drawSelectedOrderHighlight() {
@@ -2571,10 +2541,10 @@ export class PubScene extends Phaser.Scene {
       col,
       row,
       isCounter: counterBox,
-      minCol: col - 0.72,
-      maxCol: col + 0.72,
-      minRow: row - 0.56,
-      maxRow: row + (counterBox ? 0.68 : 0.56)
+      minCol: col - 0.64,
+      maxCol: col + 0.64,
+      minRow: row - 0.50,
+      maxRow: row + (counterBox ? 0.62 : 0.50)
     });
   }
 
@@ -2611,13 +2581,15 @@ export class PubScene extends Phaser.Scene {
     return best;
   }
 
-  getCustomerBlocked(col, row, fromCol, fromRow) {
+  getCustomerBlocked(col, row, fromCol, fromRow, hitOut = null) {
+    const radius = 0.38;
     for (const customer of this.customers) {
       if (!customer.arrived) continue;
       const nextDist = Math.hypot(col - customer.grid.col, row - customer.grid.row);
-      if (nextDist < 0.65) {
+      if (nextDist < radius) {
         const currentDist = Math.hypot(fromCol - customer.grid.col, fromRow - customer.grid.row);
-        if (currentDist < 0.65 && nextDist >= currentDist - 0.001) continue;
+        if (currentDist < radius && nextDist >= currentDist - 0.001) continue;
+        if (hitOut) hitOut.customer = customer;
         return true;
       }
     }
@@ -2887,7 +2859,8 @@ export class PubScene extends Phaser.Scene {
     dr = dr / magnitude * this.moveSpeed * speedMult * seconds;
     const nextCol = Phaser.Math.Clamp(this.playerGrid.col + dc, -0.08, GRID.columns - 0.92);
     const nextRow = Phaser.Math.Clamp(this.playerGrid.row + dr, 0.15, GRID.rows - 0.62);
-    if (!this.getBlocked(nextCol, this.playerGrid.row) && !this.getCustomerBlocked(nextCol, this.playerGrid.row, this.playerGrid.col, this.playerGrid.row)) {
+    const hitOut = { customer: null };
+    if (!this.getBlocked(nextCol, this.playerGrid.row) && !this.getCustomerBlocked(nextCol, this.playerGrid.row, this.playerGrid.col, this.playerGrid.row, hitOut)) {
       this.playerGrid.col = nextCol;
     } else if (dc !== 0) {
       const snappedCol = this.findNearestEdgeCol(this.playerGrid.col, nextCol, this.playerGrid.row);
@@ -2896,7 +2869,7 @@ export class PubScene extends Phaser.Scene {
         this.playerGrid.col = snappedCol;
       }
     }
-    if (!this.getBlocked(this.playerGrid.col, nextRow) && !this.getCustomerBlocked(this.playerGrid.col, nextRow, this.playerGrid.col, this.playerGrid.row)) {
+    if (!this.getBlocked(this.playerGrid.col, nextRow) && !this.getCustomerBlocked(this.playerGrid.col, nextRow, this.playerGrid.col, this.playerGrid.row, hitOut)) {
       this.playerGrid.row = nextRow;
     } else if (dr !== 0) {
       const snappedRow = this.findNearestEdgeRow(this.playerGrid.col, this.playerGrid.row, nextRow);
@@ -2904,6 +2877,20 @@ export class PubScene extends Phaser.Scene {
         && !this.getCustomerBlocked(this.playerGrid.col, snappedRow, this.playerGrid.col, this.playerGrid.row)) {
         this.playerGrid.row = snappedRow;
       }
+    }
+    if (hitOut.customer) {
+      if (this.lastBumpedCustomer === hitOut.customer) this.bumpedCustomerCount += 1;
+      else {
+        this.lastBumpedCustomer = hitOut.customer;
+        this.bumpedCustomerCount = 1;
+      }
+      if (this.bumpedCustomerCount >= 8 && !this.hasPushedCustomer && this.tutorialEnabled && !this.reactiveTipsShown.bumpPush) {
+        this.reactiveTipsShown.bumpPush = true;
+        const pushHint = this.isPhoneHud ? "DUW" : this.playerCount === 2 ? "E (P1) of / (P2)" : "E";
+        this.showMemberTip(`Sta ik in de weg? Druk op ${pushHint} om me opzij te zetten — pas op, ik word wel boos!`, hitOut.customer);
+      }
+    } else if (this.bumpedCustomerCount > 0) {
+      this.bumpedCustomerCount = Math.max(0, this.bumpedCustomerCount - 1);
     }
     if (Math.abs(screenX) > Math.abs(screenY)) this.player.setDirection(screenX < 0 ? "left" : "right");
     else this.player.setDirection(screenY < 0 ? "back" : "front");
@@ -3004,8 +2991,8 @@ export class PubScene extends Phaser.Scene {
       }
       if (speaker) {
         speaker.chatLine = reason === "late"
-          ? "Te laat! Daar gaat een half puzzelstukje vanaf (-0,5)!"
-          : "Dat biertje is dood! Daar gaat een half puzzelstukje vanaf (-0,5)!";
+          ? "Te laat! Dat kost -0,5 puzzelstukje — werk lopende bonnen sneller weg!"
+          : "Dood bier! Dat kost -0,5 puzzelstukje — gooi oude glazen op tijd in de afvalbak!";
         speaker.chatRemaining = 6.2;
         speaker.isPenaltyChat = true;
         speaker.isTipChat = false;
@@ -3015,7 +3002,8 @@ export class PubScene extends Phaser.Scene {
     }
   }
 
-  showMemberTip(text, preferredCustomer = null) {
+  showMemberTip(text, preferredCustomer = null, forceShow = false) {
+    if (!forceShow && !this.tutorialEnabled) return false;
     const arrived = this.customers.filter((c) => c.arrived);
     if (!arrived.length) return false;
     const speaker = preferredCustomer
@@ -3034,73 +3022,108 @@ export class PubScene extends Phaser.Scene {
     return true;
   }
 
+  startBarBlockade() {
+    if (this.barBlockadeStarted) return;
+    const arrived = this.customers.filter((c) => c.arrived && !c.cheersMeeting && !c.cheersInProgress && !c.barApproach);
+    if (arrived.length < 2) return;
+    this.barBlockadeStarted = true;
+    const bartenderTiles = this.getBartenderTiles();
+    const counters = this.layout.counters.length ? this.layout.counters : this.stations;
+    const spotMap = new Map();
+    counters.forEach(({ col, row }) => {
+      [[0, 1], [1, 0], [-1, 0]].forEach(([dc, dr]) => {
+        const nextCol = col + dc;
+        const nextRow = row + dr;
+        const key = `${nextCol},${nextRow}`;
+        if (nextCol < 0 || nextCol >= GRID.columns || nextRow < 0 || nextRow >= GRID.rows) return;
+        if (this.getBlocked(nextCol, nextRow) || bartenderTiles.has(key) || spotMap.has(key)) return;
+        spotMap.set(key, { col: nextCol, row: nextRow, frontScore: dr === 1 ? 0 : 1 });
+      });
+    });
+    const barSpots = [...spotMap.values()].sort((a, b) =>
+      a.frontScore - b.frontScore || Math.abs(a.col - 6.5) - Math.abs(b.col - 6.5)
+    );
+    const movers = [];
+    for (const spot of barSpots) {
+      if (movers.length >= 2) break;
+      if (this.isCustomerCellOccupied(spot.col, spot.row, null)) continue;
+      const candidate = arrived
+        .filter((c) => !movers.includes(c))
+        .sort((a, b) => (Math.abs(a.grid.col - spot.col) + Math.abs(a.grid.row - spot.row))
+          - (Math.abs(b.grid.col - spot.col) + Math.abs(b.grid.row - spot.row)))[0];
+      if (!candidate) continue;
+      const path = this.findCustomerPath({ col: Math.round(candidate.grid.col), row: Math.round(candidate.grid.row) }, spot, candidate);
+      if (path.length) {
+        candidate.walkPath = path;
+        movers.push(candidate);
+      }
+    }
+    if (movers.length && this.tutorialEnabled && !this.reactiveTipsShown.barBlockade && !this.hasPushedCustomer) {
+      this.reactiveTipsShown.barBlockade = true;
+      const pushHint = this.isPhoneHud ? "DUW" : this.playerCount === 2 ? "E (P1) of / (P2)" : "E";
+      this.time.delayedCall(1500, () => {
+        if (!this.completed && !this.hasPushedCustomer) {
+          this.showMemberTip(`Krap hier voor de bar... Duw me opzij met ${pushHint} als ik in de weg sta!`, movers[0]);
+        }
+      });
+    }
+  }
+
   checkMemberTips() {
     if (this.paused || this.completed || this.elapsed < this.activeTipUntil) return;
-    if (this.levelIndex === 0) {
-      if (this.pieces >= 5 && !this.milestoneTipsShown.p5) {
-        this.milestoneTipsShown.p5 = true;
-        if (!this.hasAcceptedMultipleSimultaneous) {
-          this.showMemberTip("Tip: Je hoeft niet één voor één te werken — neem meerdere bestellingen tegelijk op!");
-          return;
-        }
+    if (this.levelIndex === 3 && this.baseLevel.customers === 1 && !this.hasUsedPhone && this.customers.length <= 2
+      && !this.phoneRemindShown && this.elapsed >= 22) {
+      this.phoneRemindShown = true;
+      if (this.showMemberTip("Best rustig zo in m'n eentje... Bel wat Leden op via de telefoon op de bar!", this.customers[0], true)) {
+        return;
       }
-      if (this.pieces >= 10 && !this.milestoneTipsShown.p10) {
-        this.milestoneTipsShown.p10 = true;
-        if (!this.hasUsedTray && !this.isSjaars) {
-          this.showMemberTip(`Tip: Pak het bierblad achter de bar! Daar passen tot ${this.trayCapacity} biertjes tegelijk op.`);
-          return;
-        }
+    }
+    if (!this.tutorialEnabled) return;
+
+    const arrived = this.customers.filter((c) => c.arrived);
+    const unaccepted = arrived.filter((c) => c.order && !c.accepted);
+    const accepted = arrived.filter((c) => c.order && c.accepted);
+
+    if (this.levelIndex === 0 && this.pieces >= 4 && !this.hasAcceptedMultipleSimultaneous
+      && !this.reactiveTipsShown.multiOrder && unaccepted.length >= 2) {
+      this.reactiveTipsShown.multiOrder = true;
+      if (this.showMemberTip("Je hoeft niet één voor één te lopen — neem al onze bonnen tegelijk op!", unaccepted[0])) return;
+    }
+
+    if (!this.hasUsedTray && !this.isSjaars && !this.reactiveTipsShown.tray) {
+      const largeOrderCustomer = accepted.find((c) => c.order.items.filter((i) => PRODUCTS[i.productId].kind === "drink").length >= 3);
+      if (this.levelIndex === 1 && largeOrderCustomer) {
+        this.reactiveTipsShown.tray = true;
+        if (this.showMemberTip("3–4 biertjes met één hand lopen? Pak het bierblad achter de bar!", largeOrderCustomer)) return;
       }
-      if (this.pieces >= 12 && !this.milestoneTipsShown.p12) {
-        this.milestoneTipsShown.p12 = true;
-        if (!this.hasDanced) {
-          const danceTip = this.isPhoneHud
-            ? "Tip: Zin in een feestje? Houd DANS (of Q) ingedrukt om zelf te dansen!"
-            : this.playerCount === 2
-              ? "Tip: Zin in een feestje? Houd Q (P1) of . (P2) ingedrukt om zelf te dansen!"
-              : "Tip: Even lekker feesten? Houd Q ingedrukt om zelf te dansen!";
-          this.showMemberTip(danceTip);
-          return;
-        }
-      }
-      if (this.pieces >= 15 && !this.milestoneTipsShown.p15) {
-        this.milestoneTipsShown.p15 = true;
-        if (!this.hasUsedPhone) {
-          this.showMemberTip("Tip: Bel meer Leden via de telefoon op de bar als het rustig is of voor extra actie!");
-          return;
-        }
-      }
-      if (this.pieces >= 16 && !this.milestoneTipsShown.p16) {
-        this.milestoneTipsShown.p16 = true;
-        if (!this.hasPushedCustomer) {
-          const pushText = this.isPhoneHud
-            ? "Tip: Staan er Leden in de weg? Druk op DUW (of E) om ze opzij te duwen!"
-            : "Tip: Staan er Leden in de weg? Duw ze opzij met E!";
-          this.showMemberTip(pushText);
-          return;
-        }
+      if (this.levelIndex === 0 && this.pieces >= 10) {
+        this.reactiveTipsShown.tray = true;
+        if (this.showMemberTip(`Tip: Pak het bierblad achter de bar! Daar passen tot ${this.trayCapacity} biertjes tegelijk op.`)) return;
       }
     }
 
-    if (!this.levelMidTipShown && this.elapsed >= this.levelMidTipAtElapsed) {
-      const pool = [
-        "Tip: Zet alvast extra drankjes op de bar voor snelle service, maar laat ze niet doodgaan!",
-        "Tip: Geef Leden op tijd hun biertje — te laat of bedorven bier kost 0,5 puzzelstukje!",
-        this.isPhoneHud
-          ? "Tip: Zin in een dansje? Houd DANS (of Q) ingedrukt en de Leden feesten mee!"
-          : "Tip: Zin in een dansje? Houd Q ingedrukt en de Leden feesten mee!",
-        this.playerCount === 2
-          ? "Tip: Speler 1 duwt Leden weg met E, Speler 2 met / !"
-          : this.isPhoneHud
-            ? "Tip: Tik links op een bon om direct te zien welk Lid erbij hoort!"
-            : "Tip: Klik linksboven op een bon om het bijbehorende Lid te markeren!",
-        this.level.snacks?.length
-          ? "Tip: Haal snacks na 4 seconden uit de frituur voordat ze aanbakken!"
-          : "Tip: Speel sneller voor 3 sterren en koop Hardloopschoenen of een snellere tap in de Puzzelwinkel!"
-      ];
-      const tipText = Phaser.Utils.Array.GetRandom(pool);
-      if (this.showMemberTip(tipText)) {
-        this.levelMidTipShown = true;
+    if (!this.hasDanced && !this.reactiveTipsShown.dance) {
+      const dancer = arrived.find((c) => c.dancing);
+      if (dancer) {
+        this.reactiveTipsShown.dance = true;
+        const danceHint = this.isPhoneHud ? "DANS" : this.playerCount === 2 ? "Q (P1) of . (P2)" : "Q";
+        if (this.showMemberTip(`Lekker nummertje! Houd ${danceHint} ingedrukt en dans mee!`, dancer)) return;
+      }
+    }
+
+    if (!this.hasSelectedOrderMat && !this.reactiveTipsShown.orderMat && accepted.length >= 3) {
+      this.reactiveTipsShown.orderMat = true;
+      const matTip = this.isPhoneHud
+        ? "Zoek je mij? Tik links op mijn bon om me op te lichten!"
+        : "Zoek je mij? Klik bovenin op mijn bon om me op te lichten!";
+      if (this.showMemberTip(matTip, accepted[0])) return;
+    }
+
+    if (this.levelIndex === 4 && this.isSjaars && !this.reactiveTipsShown.snacksIntro && this.elapsed >= 2.5) {
+      const snackCustomer = arrived.find((c) => c.order?.items?.some((i) => PRODUCTS[i.productId].kind === "snack"));
+      if (snackCustomer) {
+        this.reactiveTipsShown.snacksIntro = true;
+        this.showMemberTip("Trek in een frikandel! Pak bij Snackbak, bak 4s in de frituur en leg op een bordje!", snackCustomer);
       }
     }
   }
@@ -3219,6 +3242,9 @@ export class PubScene extends Phaser.Scene {
   }
 
   updateOrders(seconds) {
+    if (this.levelIndex === 2 && this.baseLevel.theme === "speciaalbier" && !this.barBlockadeStarted && this.elapsed >= 1.6) {
+      this.startBarBlockade();
+    }
     const anyPlayerDancing = this.players.some((p) => p.dancing);
     this.customers.forEach((customer) => {
       if (!customer.arrived) return;
@@ -3699,6 +3725,13 @@ export class PubScene extends Phaser.Scene {
         this.fryer.readySoundPlayed = true;
         soundEffects.playFryerReady();
       }
+      if (this.fryer.elapsed >= 5.2 && !this.fryer.warnedReady) {
+        this.fryer.warnedReady = true;
+        if (this.tutorialEnabled && !this.reactiveTipsShown.fryerWarn) {
+          this.reactiveTipsShown.fryerWarn = true;
+          this.showMemberTip("Pas op! Haal die snack nu uit de frituur voordat hij aanbrandt!");
+        }
+      }
     }
     const p = this.getFryerPosition();
     const aboveClip = p.y - 66 < 104;
@@ -3789,45 +3822,43 @@ export class PubScene extends Phaser.Scene {
       this.handItems.splice(pouringIndex, 1);
       this.updateTrayVisuals();
       this.say(`${PRODUCTS[productId].name} staat op het bierblad.`, "success");
-      if (this.tutorialActive && this.tutorialStep === 1) this.setTutorialStep(2);
       return;
     }
     this.handItems[pouringIndex] = { kind: "drink", productId, unassigned: true, age: 0, stale: false };
     this.say(`${PRODUCTS[productId].name} is vol. Serveer bij een Lid of zet op de bar.`, "success");
-    if (this.tutorialActive && this.tutorialStep === 1) this.setTutorialStep(2);
   }
 
-  drawSnackShape(g, x, y, productId, kind) {
+  drawSnackShape(g, x, y, productId, kind, scale = 1) {
     const product = PRODUCTS[productId];
     if (kind === "burnt") {
       g.fillStyle(0x2d2420, 1);
-      g.fillEllipse(x, y, 22, 11);
-      g.lineStyle(1.5, 0xe84f3b, 0.9);
-      g.strokeEllipse(x, y, 22, 11);
+      g.fillEllipse(x, y, 22 * scale, 11 * scale);
+      g.lineStyle(1.5 * scale, 0xe84f3b, 0.9);
+      g.strokeEllipse(x, y, 22 * scale, 11 * scale);
       return;
     }
     if (kind === "snack") {
       g.fillStyle(0xf2ece0, 1);
-      g.fillEllipse(x, y + 2, 26, 13);
-      g.lineStyle(1, 0xbab19f, 1);
-      g.strokeEllipse(x, y + 2, 26, 13);
+      g.fillEllipse(x, y + 2 * scale, 26 * scale, 13 * scale);
+      g.lineStyle(1 * scale, 0xbab19f, 1);
+      g.strokeEllipse(x, y + 2 * scale, 26 * scale, 13 * scale);
     }
     const baseColor = kind === "rawSnack" ? 0xd9b894 : (product?.color ?? 0xc98b43);
     if (productId === "frikandel") {
       g.fillStyle(baseColor, 1);
-      g.fillRoundedRect(x - 10, y - 4, 20, 7, 3);
+      g.fillRoundedRect(x - 10 * scale, y - 4 * scale, 20 * scale, 7 * scale, 3 * scale);
       if (kind === "snack") {
         g.fillStyle(0xd92b24, 1);
-        g.fillRect(x - 8, y - 2, 16, 2);
+        g.fillRect(x - 8 * scale, y - 2 * scale, 16 * scale, 2 * scale);
       }
     } else if (productId === "kaassouffle") {
       g.fillStyle(baseColor, 1);
-      g.fillRoundedRect(x - 9, y - 6, 18, 10, 2);
-      g.lineStyle(1.2, 0xf6df93, 1);
-      g.strokeRoundedRect(x - 9, y - 6, 18, 10, 2);
+      g.fillRoundedRect(x - 9 * scale, y - 6 * scale, 18 * scale, 10 * scale, 2 * scale);
+      g.lineStyle(1.2 * scale, 0xf6df93, 1);
+      g.strokeRoundedRect(x - 9 * scale, y - 6 * scale, 18 * scale, 10 * scale, 2 * scale);
     } else {
       g.fillStyle(baseColor, 1);
-      g.fillEllipse(x, y - 1, 18, 9);
+      g.fillEllipse(x, y - 1 * scale, 18 * scale, 9 * scale);
     }
   }
 
@@ -4115,22 +4146,20 @@ export class PubScene extends Phaser.Scene {
       g.fillRect(x + 4, y + 32, Math.max(2, (cardWidth - 8) * (1 - waitRatio)), 3);
 
       const items = customer.order.items;
-      const iconStartX = x + cardWidth - 14 - Math.max(0, items.length - 1) * 12;
+      const iconStep = items.length > 3 ? 11 : 13;
+      const iconStartX = x + cardWidth - 13 - Math.max(0, items.length - 1) * iconStep;
       items.forEach((item, itemIndex) => {
-        const iconX = iconStartX + itemIndex * 12;
-        const iconY = y + 13;
+        const iconX = iconStartX + itemIndex * iconStep;
+        const iconY = y + 14;
         const product = PRODUCTS[item.productId];
-        g.fillStyle(item.delivered ? 0x7cb875 : product.color);
         if (product.kind === "snack") {
-          g.fillEllipse(iconX, iconY, 10, 6);
+          this.drawSnackShape(g, iconX, iconY, item.productId, "snack", 0.44);
         } else {
-          g.fillRoundedRect(iconX - 3, iconY - 5, 6, 10, 1.5);
-          g.fillStyle(0xfff3d9, 0.95);
-          g.fillEllipse(iconX, iconY - 4, 5, 2.5);
+          this.drawGlass(g, iconX, y + 22, item.productId, 1, 0.7, item.delivered ? 0x7cb875 : 0xe8edda);
         }
         if (item.delivered) {
-          g.lineStyle(1.4, 0xffffff, 0.9);
-          g.strokeCircle(iconX, iconY, 5);
+          g.lineStyle(1.4, 0x7cb875, 0.95);
+          g.strokeCircle(iconX, iconY, 5.5);
         }
       });
 
@@ -4166,6 +4195,7 @@ export class PubScene extends Phaser.Scene {
   }
 
   selectOrder(customer) {
+    this.hasSelectedOrderMat = true;
     this.selectedOrderCustomer = customer;
     this.orderHighlightUntil = this.elapsed + 3;
     if (customer.accepted) {
@@ -4445,7 +4475,15 @@ export class PubScene extends Phaser.Scene {
       soundEffects.playOrderBell();
       this.say(`Bestelling opgenomen voor Lid ${customer.index + 1}: ${customer.order.items.map((item) => PRODUCTS[item.productId].name).join(" + ")}.`, "success");
       this.refreshBubble(customer);
-      if (this.tutorialActive && this.tutorialStep === 0) this.setTutorialStep(1);
+      if (this.levelIndex === 1 && !this.hasUsedTray && !this.isSjaars && this.tutorialEnabled && !this.reactiveTipsShown.tray
+        && customer.order.items.filter((i) => PRODUCTS[i.productId].kind === "drink").length >= 3) {
+        this.reactiveTipsShown.tray = true;
+        this.showMemberTip("3–4 biertjes met één hand lopen? Pak het bierblad achter de bar!", customer);
+      } else if (this.levelIndex === 4 && this.tutorialEnabled && !this.reactiveTipsShown.snacksIntro
+        && customer.order.items.some((i) => PRODUCTS[i.productId].kind === "snack")) {
+        this.reactiveTipsShown.snacksIntro = true;
+        this.showMemberTip("Trek in een frikandel! Pak bij Snackbak, bak 4s in de frituur en leg op een bordje!", customer);
+      }
       return;
     }
     this.activeCustomer = customer;
@@ -4463,12 +4501,13 @@ export class PubScene extends Phaser.Scene {
       const chosen = matchingIndices.find(({ entry }) => !entry.stale && (entry.age ?? 0) < this.spoilSeconds) ?? matchingIndices[0];
       const trayItem = chosen.entry;
       if (trayItem.stale || trayItem.age >= this.spoilSeconds) {
-        customer.chatLine = "Gast, dit bier is dood ouwe";
-        customer.chatRemaining = 4;
+        customer.chatLine = "Gast, dit bier is dood — gooi in de afvalbak!";
+        customer.chatRemaining = 4.5;
+        this.reactiveTipsShown.afvalbak = true;
         soundEffects.playError();
         this.refreshBubble(customer);
         this.updateTrayVisuals();
-        this.say("Het Lid weigert het bedorven bier op je blad. Gooi het in de prullenbak!", "error");
+        this.say("Het Lid weigert het bedorven bier op je blad. Gooi het in de afvalbak!", "error");
         return;
       }
       this.trayItems.splice(chosen.idx, 1);
@@ -4483,6 +4522,11 @@ export class PubScene extends Phaser.Scene {
         if (customer.drinksServed >= 2 && !customer.dancing) {
           customer.dancing = true;
           this.say(`Lid ${customer.index + 1} heeft er twee op en gaat dansen!`);
+          if (this.tutorialEnabled && !this.hasDanced && !this.reactiveTipsShown.dance && this.elapsed >= this.activeTipUntil) {
+            this.reactiveTipsShown.dance = true;
+            const danceHint = this.isPhoneHud ? "DANS" : this.playerCount === 2 ? "Q (P1) of . (P2)" : "Q";
+            this.showMemberTip(`Lekker nummertje! Houd ${danceHint} ingedrukt en dans mee!`, customer);
+          }
         }
       }
       if (!customer.dancing) this.say(`${PRODUCTS[match.productId].name} geserveerd!`, "success");
@@ -4512,11 +4556,12 @@ export class PubScene extends Phaser.Scene {
 
     if (!servedProducts.length) {
       if (items.some((i) => i.kind === "drink" && (i.stale || i.age >= this.spoilSeconds))) {
-        customer.chatLine = "Gast, dit bier is dood ouwe";
-        customer.chatRemaining = 4;
+        customer.chatLine = "Gast, dit bier is dood — gooi in de afvalbak!";
+        customer.chatRemaining = 4.5;
+        this.reactiveTipsShown.afvalbak = true;
         soundEffects.playError();
         this.refreshBubble(customer);
-        this.say("Het Lid weigert het bedorven bier. Gooi het in de prullenbak!", "error");
+        this.say("Het Lid weigert het bedorven bier. Gooi het in de afvalbak!", "error");
         return;
       }
       if (items.some((i) => i.kind === "partialDrink")) {
@@ -4525,7 +4570,7 @@ export class PubScene extends Phaser.Scene {
         customer.chatRemaining = 4;
         soundEffects.playError();
         this.refreshBubble(customer);
-        this.say(`Hey ${fillerWord} ik wil een vol biertje`, "error");
+        this.say(`Hey ${fillerWord} ik wil een vol biertje (of gooi in de afvalbak).`, "error");
         return;
       }
       if (!items.some((i) => ["drink", "snack"].includes(i.kind))) {
@@ -4547,6 +4592,11 @@ export class PubScene extends Phaser.Scene {
         if (customer.drinksServed >= 2 && !customer.dancing) {
           customer.dancing = true;
           this.say(`Lid ${customer.index + 1} heeft er twee op en gaat dansen!`);
+          if (this.tutorialEnabled && !this.hasDanced && !this.reactiveTipsShown.dance && this.elapsed >= this.activeTipUntil) {
+            this.reactiveTipsShown.dance = true;
+            const danceHint = this.isPhoneHud ? "DANS" : this.playerCount === 2 ? "Q (P1) of . (P2)" : "Q";
+            this.showMemberTip(`Lekker nummertje! Houd ${danceHint} ingedrukt en dans mee!`, customer);
+          }
         }
       }
     });
@@ -4562,6 +4612,10 @@ export class PubScene extends Phaser.Scene {
     if (station.type === "phone") return this.usePhone();
     if (["tap", "glass", "bottle"].includes(station.type) && !this.isStationAccessible(station)) {
       soundEffects.playError();
+      if (this.tutorialEnabled && !this.reactiveTipsShown.arrowSide) {
+        this.reactiveTipsShown.arrowSide = true;
+        this.showMemberTip("Pak glazen en taps altijd aan de kant van de gele pijl!");
+      }
       return this.say("Ga aan de kant van de pijl staan om deze werkplek te gebruiken.", "error");
     }
     if (station.type === "bin") return this.useBin();
@@ -4706,6 +4760,13 @@ export class PubScene extends Phaser.Scene {
     this.handItems.push({ kind: "glass", productId, onTray: this.trayEquipped });
     soundEffects.playGlassPickup();
     this.say(`${PRODUCTS[productId].glass} gepakt. Zoek de tap voor ${PRODUCTS[productId].name}.`);
+    const hasAcceptedOrder = this.customers.some((c) => c.arrived && c.order && c.accepted);
+    const waitingCustomer = this.customers.find((c) => c.arrived && c.order && !c.accepted);
+    if (!hasAcceptedOrder && waitingCustomer && !this.isSjaars && this.tutorialEnabled && !this.reactiveTipsShown.acceptFirst) {
+      this.reactiveTipsShown.acceptFirst = true;
+      const actionHint = this.isPhoneHud ? "BEDIEN" : this.playerCount === 2 ? "SPATIE/ENTER" : "SPATIE";
+      this.showMemberTip(`Hé, kom eerst opnemen met ${actionHint}! Dan zeg ik pas wat ik wil.`, waitingCustomer);
+    }
   }
 
   useTap(station) {
@@ -4741,12 +4802,22 @@ export class PubScene extends Phaser.Scene {
       return this.say(`${PRODUCTS[productId].name} wordt getapt...`);
     }
     if (anyPartial) {
-      if (anyPartial.productId === "stroh") return this.say("Stroh 80 komt uit de fles, niet uit de biertap.", "error");
+      if (anyPartial.productId === "stroh") {
+        if (this.tutorialEnabled && !this.reactiveTipsShown.glassMatch) {
+          this.reactiveTipsShown.glassMatch = true;
+          this.showMemberTip("Let op het glas boven mijn hoofd! Elk bier heeft zijn eigen tap — en Stroh komt uit de fles!");
+        }
+        return this.say("Stroh 80 komt uit de fles, niet uit de biertap.", "error");
+      }
       soundEffects.playError();
       return this.say(`Verkeerde tap. Tap bij bij ${PRODUCTS[anyPartial.productId].name}.`, "error");
     }
     const anyGlass = items.find((i) => i.kind === "glass");
     if (!anyGlass) return this.say("Pak eerst het juiste glas uit het glazenrek.");
+    if (this.tutorialEnabled && !this.reactiveTipsShown.glassMatch && (this.level.drinks.length > 1 || anyGlass.productId === "stroh")) {
+      this.reactiveTipsShown.glassMatch = true;
+      this.showMemberTip("Let op het glas boven mijn hoofd! Elk bier heeft zijn eigen tap — en Stroh komt uit de fles!");
+    }
     if (anyGlass.productId === "stroh") return this.say("Stroh 80 komt uit de fles, niet uit de biertap.", "error");
     soundEffects.playError();
     return this.say(`Verkeerd glas. Pak een ${PRODUCTS[productId].glass}.`, "error");
@@ -4785,6 +4856,10 @@ export class PubScene extends Phaser.Scene {
       return this.say("Stroh 80 wordt ingeschonken...");
     }
     soundEffects.playError();
+    if (this.tutorialEnabled && !this.reactiveTipsShown.glassMatch) {
+      this.reactiveTipsShown.glassMatch = true;
+      this.showMemberTip("Let op het glas boven mijn hoofd! Voor Stroh pak je eerst een shotglas.");
+    }
     return this.say(`Pak eerst het ${PRODUCTS[productId].glass}.`, "error");
   }
 
@@ -4880,23 +4955,22 @@ export class PubScene extends Phaser.Scene {
         : "Bon compleet!",
       "success"
     );
-    if (this.tutorialActive && this.tutorialStep === 2) this.finishTutorial(true);
   }
 
   getThreeStarTip({ calmRatio, fastRatio }) {
     if (this.spoiledBeersCount > 0) {
-      return `Tip voor 3 sterren: Er ging ${this.spoiledBeersCount}x bier dood (-0,5 stukje). Tap pas voor wachtende Leden of upgrade de Koelhouder!`;
+      return `Tip voor 3 sterren: Er ging ${this.spoiledBeersCount}x bier dood (-0,5 stukje). Tap voor wachtende Leden of upgrade de Koelhouder in de Puzzelwinkel!`;
     }
     if (this.latePenaltiesCount > 0 || calmRatio < 0.85) {
       const tipExtra = !this.hasUsedTray && !this.isSjaars
         ? "Gebruik het bierblad voor meerdere glazen tegelijk"
-        : "Neem meerdere bonnen tegelijk op en upgrade je snelheid";
+        : "Neem meerdere bonnen tegelijk op en upgrade je snelheid in de Puzzelwinkel";
       return `Tip voor 3 sterren: Leden moesten te lang wachten (houd >=85% op tijd). ${tipExtra}!`;
     }
     if (fastRatio < 0.5) {
-      return `Tip voor 3 sterren: Serveer minstens 50% van de bonnen extra snel (je zat op ${Math.round(fastRatio * 100)}%). Upgrade tap of Hardloopschoenen!`;
+      return `Tip voor 3 sterren: Serveer minstens 50% van de bonnen extra snel (${Math.round(fastRatio * 100)}%). Upgrade tap of Hardloopschoenen in de Puzzelwinkel!`;
     }
-    return "Tip voor 3 sterren: Werk nog iets sneller in de piekdrukte en voorkom vertraging!";
+    return "Tip voor 3 sterren: Koop Hardloopschoenen of een snellere tap in de Puzzelwinkel voor extra snelheid!";
   }
 
   drawVictoryStar(g, cx, cy, outerR, innerR, filled) {
@@ -5018,8 +5092,9 @@ export class PubScene extends Phaser.Scene {
     button.on("pointerdown", () => {
       soundEffects.playPop();
       if (hasNext) {
-        this.scene.start("layout", {
-          level: this.levelIndex + 1,
+        const nextIndex = this.levelIndex + 1;
+        this.scene.start(nextIndex < 3 ? "pub" : "layout", {
+          level: nextIndex,
           deviceMode: this.deviceMode,
           playerCount: this.playerCount,
           tutorialEnabled: this.tutorialEnabled,

@@ -88,7 +88,7 @@ export class MenuScene extends Phaser.Scene {
         this.tutorialUserToggled = false;
       }
       if (!this.tutorialUserToggled) {
-        this.tutorialEnabled = !hasProgress;
+        this.tutorialEnabled = true;
       }
     }
     this.lastHasProgress = hasProgress;
@@ -184,6 +184,7 @@ export class MenuScene extends Phaser.Scene {
     const slotCount = sjaarsUnlocked ? LEVELS.length : LEVELS.length + 1;
     const firstX = width / 2 - (slotCount * buttonWidth + (slotCount - 1) * gap) / 2;
     let teaserTextObj = null;
+
     LEVELS.forEach((level, index) => {
       const x = firstX + index * (buttonWidth + gap);
       const y = 278;
@@ -217,7 +218,7 @@ export class MenuScene extends Phaser.Scene {
         const selectLevel = () => {
           soundEffects.playPop();
           this.level = index;
-          this.scene.restart();
+          this.scene.restart({ role: this.role });
         };
         bg.on("pointerdown", selectLevel);
         number.setInteractive({ useHandCursor: true }).on("pointerdown", selectLevel);
@@ -358,16 +359,17 @@ export class MenuScene extends Phaser.Scene {
     const playX = width / 2 - 205;
     const shopX = width / 2 + 10;
     const helpX = width / 2 + 215;
+    const canCustomLayout = this.level >= 3;
 
     this.add.rectangle(playX, 588, 218, 56, 0xe84f3b, 0.22);
     const play = this.add.rectangle(playX, 588, 210, 48, 0x4b1512)
       .setStrokeStyle(2, 0xe84f3b).setInteractive({ useHandCursor: true });
-    this.add.text(playX, 588, "BAR INDELEN", {
+    this.add.text(playX, 588, canCustomLayout ? "BAR INDELEN" : "SPELEN", {
       fontFamily: UI_FONT, fontSize: "14px", fontStyle: "bold", color: "#fff8e9", letterSpacing: 1.5, resolution: TEXT_RES
     }).setOrigin(0.5);
     play.on("pointerdown", () => {
       soundEffects.playPop();
-      this.scene.start("layout", {
+      this.scene.start(canCustomLayout ? "layout" : "pub", {
         level: this.level,
         deviceMode: this.deviceMode,
         playerCount: this.playerCount,
@@ -573,7 +575,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   updateTutorialButton() {
-    this.tutorialLabel?.setText(`TUTORIAL: ${this.tutorialEnabled ? "AAN" : "UIT"}`);
+    this.tutorialLabel?.setText(`TIPS VAN LEDEN: ${this.tutorialEnabled ? "AAN" : "UIT"}`);
     this.tutorialGlow?.setVisible(this.tutorialEnabled);
     this.tutorialButton
       ?.setFillStyle(this.tutorialEnabled ? 0x080707 : 0x1b1716)
