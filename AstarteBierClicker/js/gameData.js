@@ -12,7 +12,7 @@ export const GENERATORS = [
     name: "Lopende Groupie",
     roleLabel: "Haalt losse pils",
     description: "Loopt losse pilsjes voor de zaal (tot je het zwart-rode bierblad vrijspeelt).",
-    baseCost: 25,
+    baseCost: 75,
     costGrowth: 1.18,
     baseBps: 1
   },
@@ -21,7 +21,7 @@ export const GENERATORS = [
     name: "Dorstig Lid",
     roleLabel: "Klikt mee",
     description: "Staat rond jouw pilsglas en tikt zelf extra biertjes binnen.",
-    baseCost: 185,
+    baseCost: 555,
     costGrowth: 1.18,
     baseBps: 5
   },
@@ -30,7 +30,7 @@ export const GENERATORS = [
     name: "Bouwval Tap",
     roleLabel: "Zwart-rode tap",
     description: "De iconische zwart-rode dispuutstap. Uit te breiden tot 3 kranen.",
-    baseCost: 1450,
+    baseCost: 4350,
     costGrowth: 1.2,
     baseBps: 32
   },
@@ -39,7 +39,7 @@ export const GENERATORS = [
     name: "Dispuutshuis",
     roleLabel: "Bierhalende foeten",
     description: "Dispuutshuis vol met bierhalende foeten die kratten blijven aanslepen.",
-    baseCost: 10500,
+    baseCost: 31500,
     costGrowth: 1.2,
     baseBps: 185
   },
@@ -48,7 +48,7 @@ export const GENERATORS = [
     name: "De Soos",
     roleLabel: "Soos vol tappers",
     description: "Het beroemde witte gebouw aan de binnenstad: elke bar staat vol tappers.",
-    baseCost: 68000,
+    baseCost: 204000,
     costGrowth: 1.2,
     baseBps: 980
   },
@@ -57,7 +57,7 @@ export const GENERATORS = [
     name: "Café Sgt. Peppers",
     roleLabel: "Stratumseind 49",
     description: "De vaste Astarte-kroeg met de rode EIN-DHO-VEN pui. Nodig voordat je Heel Stratum koopt!",
-    baseCost: 420000,
+    baseCost: 1260000,
     costGrowth: 1.21,
     baseBps: 4200
   },
@@ -66,7 +66,7 @@ export const GENERATORS = [
     name: "Heel Stratum",
     roleLabel: "Stratumseind",
     description: "Heel Stratumseind tapt mee op het ritme van Het Goddelijke Dispuut Astarte.",
-    baseCost: 2400000,
+    baseCost: 7200000,
     costGrowth: 1.21,
     baseBps: 18500,
     requiresGenerator: "peppers",
@@ -77,7 +77,7 @@ export const GENERATORS = [
     name: "De Bierfabriek",
     roleLabel: "Industriële tap",
     description: "Volautomatische brouwketels en pijpleidingen rechtstreeks naar de GroupieBar.",
-    baseCost: 16500000,
+    baseCost: 49500000,
     costGrowth: 1.22,
     baseBps: 88000
   },
@@ -87,7 +87,7 @@ export const GENERATORS = [
     category: "brand",
     roleLabel: "Biermerk",
     description: "Het vertrouwde Astarte-pils rechtstreeks van de Grolsch-brouwerij.",
-    baseCost: 115000000,
+    baseCost: 345000000,
     costGrowth: 1.22,
     baseBps: 420000,
     requiresGenerator: "bierfabriek",
@@ -99,7 +99,7 @@ export const GENERATORS = [
     category: "brand",
     roleLabel: "Biermerk",
     description: "Gouden fusten en kruiken uit Arcen voor de echte speciaalbierliefhebber.",
-    baseCost: 820000000,
+    baseCost: 2460000000,
     costGrowth: 1.23,
     baseBps: 2100000,
     requiresGenerator: "grolsch",
@@ -111,7 +111,7 @@ export const GENERATORS = [
     category: "brand",
     roleLabel: "Biermerk",
     description: "Kabouterbier op de tap: vrolijke speciaalbier-raket voor recordhoogtes.",
-    baseCost: 6200000000,
+    baseCost: 18600000000,
     costGrowth: 1.24,
     baseBps: 11500000,
     requiresGenerator: "hertogJan",
@@ -126,9 +126,9 @@ export const UPGRADES = [
     name: "Prio Glas (Astarte Kelk)",
     badge: "Glas-upgrade",
     description: "Upgrade van het Grolsch A-glas naar het Astarte Prio-glas: elke klik telt 2x zo zwaar.",
-    cost: 1850,
+    cost: 5550,
     clickMultiplier: 2,
-    isUnlocked: (state) => state.totalBeers >= 250 || state.totalClicks >= 35
+    isUnlocked: (state) => state.totalBeers >= 750 || state.totalClicks >= 35
   },
   {
     id: "groupie_shoes",
@@ -136,7 +136,7 @@ export const UPGRADES = [
     name: "Hardloopschoenen",
     badge: "Groupie",
     description: "Lopende Groupies sprinten over de vloer: 2x sneller en 2x zoveel bier.",
-    cost: 320,
+    cost: 960,
     multiplier: 2,
     isUnlocked: (state) => state.counts.groupie >= 1
   },
@@ -146,7 +146,7 @@ export const UPGRADES = [
     name: "Zwart-Rood Bierblad",
     badge: "Groupie",
     description: "Elke Groupie krijgt het iconische zwart-rode hartjesbierblad: 3x zoveel bier tegelijk.",
-    cost: 3400,
+    cost: 10200,
     multiplier: 3,
     requires: "groupie_shoes",
     isUnlocked: (state) => state.counts.groupie >= 5 && Boolean(state.upgrades.groupie_shoes)
@@ -157,7 +157,7 @@ export const UPGRADES = [
     name: "Lid met Zweep",
     badge: "Groupie",
     description: "Eens in de zoveel tijd motiveert een Lid met zweep de Groupies (2,5x basis + zweep-sprint!).",
-    cost: 28000,
+    cost: 84000,
     multiplier: 2.5,
     requires: "groupie_tray",
     isUnlocked: (state) => state.counts.groupie >= 12 && Boolean(state.upgrades.groupie_tray)
@@ -168,7 +168,7 @@ export const UPGRADES = [
     name: "Dorstigere Leden I",
     badge: "Lid",
     description: "Leden klikken 2x sneller om het glas heen en jouw klik geeft +1 biertje.",
-    cost: 680,
+    cost: 2040,
     multiplier: 2,
     clickBonus: 1,
     isUnlocked: (state) => state.counts.lid >= 1
@@ -179,7 +179,7 @@ export const UPGRADES = [
     name: "Dorstigere Leden II",
     badge: "Lid",
     description: "Dubbele borreldorst: Leden produceren 2x meer en jouw klik krijgt +2 erbij.",
-    cost: 5200,
+    cost: 15600,
     multiplier: 2,
     clickBonus: 2,
     requires: "lid_thirst_1",
@@ -191,7 +191,7 @@ export const UPGRADES = [
     name: "Dorstigere Leden III",
     badge: "Lid",
     description: "Volle dispuutsdrukte! Leden 2,5x sterker en elke muisklik krijgt +5 extra.",
-    cost: 32000,
+    cost: 96000,
     multiplier: 2.5,
     clickBonus: 5,
     requires: "lid_thirst_2",
@@ -203,7 +203,7 @@ export const UPGRADES = [
     name: "Bouwval Tap: 2 Taps",
     badge: "Bouwval Tap",
     description: "Bouwt de zwart-rode tap uit van 1 naar 2 kranen tegelijk (2x productie).",
-    cost: 7200,
+    cost: 21600,
     multiplier: 2,
     tapStage: 2,
     isUnlocked: (state) => state.counts.bouwvalTap >= 1
@@ -214,7 +214,7 @@ export const UPGRADES = [
     name: "Bouwval Tap: 3 Taps",
     badge: "Bouwval Tap",
     description: "Volle zwart-rode tapzuil met 3 kranen tegelijk (2,5x extra productie).",
-    cost: 48000,
+    cost: 144000,
     multiplier: 2.5,
     tapStage: 3,
     requires: "tap_2",
@@ -226,7 +226,7 @@ export const UPGRADES = [
     name: "Extra Foetenploeg",
     badge: "Dispuutshuis",
     description: "De foeten rennen in estafette naar de kelder: Dispuutshuis 2x sneller.",
-    cost: 85000,
+    cost: 255000,
     multiplier: 2,
     isUnlocked: (state) => state.counts.dispuutshuis >= 1
   },
@@ -236,7 +236,7 @@ export const UPGRADES = [
     name: "Volle Tapploeg in de Soos",
     badge: "De Soos",
     description: "Extra fusten aangeslagen in het witte pand: De Soos produceert 2x zoveel bier.",
-    cost: 520000,
+    cost: 1560000,
     multiplier: 2,
     isUnlocked: (state) => state.counts.soos >= 1
   },
@@ -246,7 +246,7 @@ export const UPGRADES = [
     name: "EIN-DHO-VEN Happy Hour",
     badge: "De Peppers",
     description: "De ruitjesdeuren van Café Sgt. Peppers vliegen open: dubbele tapkracht (2x).",
-    cost: 3200000,
+    cost: 9600000,
     multiplier: 2,
     isUnlocked: (state) => state.counts.peppers >= 1
   },
@@ -256,7 +256,7 @@ export const UPGRADES = [
     name: "Stratumseind Open Bar",
     badge: "Heel Stratum",
     description: "Elke kroeg op Stratumseind tapt tegelijk voor Astarte: 2x productie.",
-    cost: 18500000,
+    cost: 55500000,
     multiplier: 2,
     isUnlocked: (state) => state.counts.stratum >= 1
   },
@@ -266,7 +266,7 @@ export const UPGRADES = [
     name: "Turbo Brouwketels",
     badge: "De Bierfabriek",
     description: "Hogedruk-brouwleidingen: De Bierfabriek knalt 2,5x harder.",
-    cost: 125000000,
+    cost: 375000000,
     multiplier: 2.5,
     isUnlocked: (state) => state.counts.bierfabriek >= 1
   },
@@ -276,7 +276,7 @@ export const UPGRADES = [
     name: "Grolsch Beugelparade",
     badge: "Biermerk",
     description: "Honderden Grolsch-beugelflessen ploppen tegelijk open: 2x productie.",
-    cost: 900000000,
+    cost: 2700000000,
     multiplier: 2,
     isUnlocked: (state) => state.counts.grolsch >= 1
   },
@@ -286,7 +286,7 @@ export const UPGRADES = [
     name: "Hertog Jan Grand Prestige",
     badge: "Biermerk",
     description: "Gerijpte vaten uit de Arcense kelders: Hertog Jan produceert 2x harder.",
-    cost: 6500000000,
+    cost: 19500000000,
     multiplier: 2,
     isUnlocked: (state) => state.counts.hertogJan >= 1
   },
@@ -296,7 +296,7 @@ export const UPGRADES = [
     name: "Chouffe Kabouterfeest",
     badge: "Biermerk",
     description: "De kabouters schenken non-stop gouden bokalen: La Chouffe 2,5x sneller.",
-    cost: 48000000000,
+    cost: 144000000000,
     multiplier: 2.5,
     isUnlocked: (state) => state.counts.laChouffe >= 1
   }
@@ -405,12 +405,17 @@ export function getClickPower(state) {
   return (1 + bonus + lidSynergy) * mult;
 }
 
-export function getGeneratorBps(state, generatorId, { whipActive = false, carnivalActive = false } = {}) {
+export function getGeneratorBps(
+  state,
+  generatorId,
+  { whipActive = false, carnivalActive = false, feverActive = false } = {}
+) {
   const gen = GENERATORS.find((item) => item.id === generatorId);
   if (!gen) return 0;
   const count = state.counts?.[generatorId] ?? 0;
   const carnivalMult = carnivalActive ? 3 : 1;
-  return count * gen.baseBps * getGeneratorMultiplier(state, generatorId, whipActive) * carnivalMult;
+  const feverMult = feverActive ? 2 : 1;
+  return count * gen.baseBps * getGeneratorMultiplier(state, generatorId, whipActive) * carnivalMult * feverMult;
 }
 
 export function getTotalBps(state, options = {}) {

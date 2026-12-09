@@ -117,7 +117,10 @@ let celebrationTimer = null;
 let whipCooldownSec = 10;
 let whipBoostSec = 0;
 let lastWhipActive = false;
+let lastCarnivalActive = false;
 let nextGoldenKegSec = 28 + Math.random() * 18;
+
+const BASE_COST_BY_ID = Object.fromEntries(GENERATORS.map((g) => [g.id, g.baseCost]));
 
 function isFeverActive() {
   return feverRemainingSec > 0;
@@ -142,15 +145,18 @@ function getEffectiveClickPower() {
 function getCurrentTotalBps() {
   return getTotalBps(state, {
     whipActive: isWhipActive(),
-    carnivalActive: isCarnivalActive()
+    carnivalActive: isCarnivalActive(),
+    feverActive: isFeverActive()
   });
 }
 
 function syncGlassVisual(force = false) {
   const tier = getGlassTier(state);
-  if (!force && tier === lastGlassTier) return;
-  lastGlassTier = tier;
-  els.beerBtn.innerHTML = renderMainBeerGlassSvg(tier);
+  const carnivalActive = isCarnivalActive();
+  const glassKey = `${tier}|${carnivalActive ? 1 : 0}`;
+  if (!force && glassKey === lastGlassTier) return;
+  lastGlassTier = glassKey;
+  els.beerBtn.innerHTML = renderMainBeerGlassSvg(tier, carnivalActive);
   els.beerBtn.setAttribute(
     "aria-label",
     tier === "prio"
@@ -286,11 +292,11 @@ function updateFeverUi() {
   els.beerFlowBackdrop.style.setProperty("--beer-swell", `${swell}%`);
 
   if (active) {
-    els.feverLabel.textContent = `Gouden Tap-Koorts! 2x Klik (${feverRemainingSec.toFixed(1)}s)`;
+    els.feverLabel.textContent = `Gouden Tap-Koorts! 2x ALLES (${feverRemainingSec.toFixed(1)}s)`;
   } else if (feverCharge > 0) {
     els.feverLabel.textContent = "Tap-Koorts laadt op...";
   } else {
-    els.feverLabel.textContent = "Tap-Koorts · Klik snel door voor 2x";
+    els.feverLabel.textContent = "Tap-Koorts · Klik snel door voor 2x ALLES";
   }
 
   const comboMult = getComboMultiplier(clickCombo);
@@ -384,7 +390,7 @@ function performManualClick(clientX = null, clientY = null) {
       feverRemainingSec = 8;
       feverCharge = 0;
       clickerSound.playFeverStart();
-      showMilestoneToast("Tap-Koorts actief! 8 seconden lang 2x bier per klik!");
+      showMilestoneToast("Gouden Tap-Koorts actief! 8 seconden lang 2x op ALLES!");
     }
   }
 
@@ -497,12 +503,18 @@ function renderOrbitLeden(deltaSec) {
 
   const speed = 0.28 + thirst * 0.24 + (isFeverActive() ? 0.35 : 0) + (isCarnivalActive() ? 0.25 : 0);
   orbitAngleOffset = (orbitAngleOffset + deltaSec * speed) % (Math.PI * 2);
+  const carnivalFlag = isCarnivalActive() ? "1" : "0";
 
-  if (Number(els.orbitLeden.dataset.renderedCount) !== visibleCount || Number(els.orbitLeden.dataset.renderedThirst) !== thirst) {
+  if (
+    Number(els.orbitLeden.dataset.renderedCount) !== visibleCount ||
+    Number(els.orbitLeden.dataset.renderedThirst) !== thirst ||
+    els.orbitLeden.dataset.renderedCarnival !== carnivalFlag
+  ) {
     els.orbitLeden.dataset.renderedCount = String(visibleCount);
     els.orbitLeden.dataset.renderedThirst = String(thirst);
+    els.orbitLeden.dataset.renderedCarnival = carnivalFlag;
     els.orbitLeden.innerHTML = Array.from({ length: visibleCount }, (_, idx) => {
-      return `<div class="orbit-lid">${renderLidSpriteSvg(thirst, idx, true)}</div>`;
+      return `<div class="orbit-lid">${renderLidSpriteSvg(thirst, idx, true, carnivalFlag === "1")}</div>`;
     }).join("");
   }
 
@@ -544,6 +556,7 @@ function renderDiorama(force = false) {
   const lidThirst = getLidThirstLevel(state);
   const tapStage = getBouwvalTapCount(state);
   const whipActive = isWhipActive();
+  const carnivalActive = isCarnivalActive();
 
   const key = [
     groupieCount,
@@ -560,7 +573,8 @@ function renderDiorama(force = false) {
     groupieTier,
     lidThirst,
     tapStage,
-    whipActive ? 1 : 0
+    whipActive ? 1 : 0,
+    carnivalActive ? 1 : 0
   ].join("|");
   if (!force && key === lastDioramaKey) return;
   lastDioramaKey = key;
@@ -586,10 +600,10 @@ function renderDiorama(force = false) {
     const shown = Math.min(6, groupieCount);
     const walkers = Array.from({ length: shown }, (_, i) => {
       const delay = (i * 0.24).toFixed(2);
-      return `<div class="groupie-walker tier-${groupieTier}" style="animation-delay:-${delay}s">${renderGroupieSpriteSvg(groupieTier, i)}</div>`;
+      return `<div class="groupie-walker tier-${groupieTier}" style="animation-delay:-${delay}s">${renderGroupieSpriteSvg(groupieTier, i, carnivalActive)}</div>`;
     }).join("");
     const whipMarkup = whipActive
-      ? `<div class="whip-lid-badge" title="Lid met Zweep motiveert de Groupies!">${renderWhipLidSvg()}</div>`
+      ? `<div class="whip-lid-badge" title="Lid met Zweep motiveert de Groupies!">${renderWhipLidSvg(carnivalActive)}</div>`
       : "";
     els.groupieLane.innerHTML = `${walkers}${whipMarkup}`;
   }
@@ -602,7 +616,7 @@ function renderDiorama(force = false) {
     const shown = Math.min(8, lidCount);
     els.lidLane.innerHTML = Array.from({ length: shown }, (_, i) => {
       const delay = (i * 0.19).toFixed(2);
-      return `<div class="lid-cheer thirst-${lidThirst}" style="animation-delay:-${delay}s">${renderLidSpriteSvg(lidThirst, i, false)}</div>`;
+      return `<div class="lid-cheer thirst-${lidThirst}" style="animation-delay:-${delay}s">${renderLidSpriteSvg(lidThirst, i, false, carnivalActive)}</div>`;
     }).join("");
   }
 
@@ -610,10 +624,10 @@ function renderDiorama(force = false) {
   els.tapMeta.textContent = `${tapCountOwned} geplaatst · ${tapStage} ${tapStage === 1 ? "tap" : "taps"} per zuil`;
   els.bouwvalVisual.classList.toggle("is-unowned", tapCountOwned === 0);
   els.bouwvalVisual.innerHTML = `
-    ${renderBouwvalTapSvg(tapStage, tapCountOwned > 0)}
+    ${renderBouwvalTapSvg(tapStage, tapCountOwned > 0, carnivalActive)}
     <p class="tap-caption">${
       tapCountOwned === 0
-        ? "Nog geen Bouwval Tap gekocht — plaats de zwart-rode tap vanaf 1.450 biertjes"
+        ? `Nog geen Bouwval Tap gekocht — plaats de zwart-rode tap vanaf ${formatBeers(BASE_COST_BY_ID.bouwvalTap)} biertjes`
         : `Zwart-rode Bouwval Tap stroomt voluit met ${tapStage} ${tapStage === 1 ? "kraan" : "kranen"}`
     }</p>
   `;
@@ -622,9 +636,9 @@ function renderDiorama(force = false) {
   els.dispuutshuisMeta.textContent = `${dispuutshuisCount} actief`;
   els.dispuutshuisVisual.classList.toggle("is-unowned", dispuutshuisCount === 0);
   els.dispuutshuisVisual.innerHTML = `
-    ${renderDispuutshuisSvg()}
+    ${renderDispuutshuisSvg(carnivalActive)}
     <p class="tap-caption">${
-      dispuutshuisCount === 0 ? "Vanaf 10.500 biertjes" : "Foeten slepen kratten pils!"
+      dispuutshuisCount === 0 ? `Vanaf ${formatBeers(BASE_COST_BY_ID.dispuutshuis)} biertjes` : "Foeten slepen kratten pils!"
     }</p>
   `;
 
@@ -632,9 +646,9 @@ function renderDiorama(force = false) {
   els.soosMeta.textContent = `${soosCount} actief`;
   els.soosVisual.classList.toggle("is-unowned", soosCount === 0);
   els.soosVisual.innerHTML = `
-    ${renderSoosCartoonSvg(soosCount > 0)}
+    ${renderSoosCartoonSvg(soosCount > 0, carnivalActive)}
     <p class="tap-caption">${
-      soosCount === 0 ? "Vanaf 68.000 biertjes" : "Witte Soos vol tappers!"
+      soosCount === 0 ? `Vanaf ${formatBeers(BASE_COST_BY_ID.soos)} biertjes` : "Witte Soos vol tappers!"
     }</p>
   `;
 
@@ -642,7 +656,7 @@ function renderDiorama(force = false) {
   els.peppersMeta.textContent = `${peppersCount} actief`;
   els.peppersVisual.classList.toggle("is-unowned", peppersCount === 0);
   els.peppersVisual.innerHTML = `
-    ${renderPeppersCartoonSvg(peppersCount > 0)}
+    ${renderPeppersCartoonSvg(peppersCount > 0, carnivalActive)}
     <p class="tap-caption">${
       peppersCount === 0 ? "Stratumseind 49 · Nodig voor Stratum" : "EIN-DHO-VEN kroeg draait op volle toeren!"
     }</p>
@@ -652,12 +666,12 @@ function renderDiorama(force = false) {
   els.stratumMeta.textContent = `${stratumCount} actief`;
   els.stratumVisual.classList.toggle("is-unowned", stratumCount === 0);
   els.stratumVisual.innerHTML = `
-    ${renderStratumSvg()}
+    ${renderStratumSvg(carnivalActive)}
     <p class="tap-caption">${
       stratumCount === 0
         ? peppersCount === 0
           ? "Koop eerst Café Sgt. Peppers"
-          : "Vanaf 2,40 mln biertjes"
+          : `Vanaf ${formatBeers(BASE_COST_BY_ID.stratum)} biertjes`
         : "Heel Stratum tapt Astarte!"
     }</p>
   `;
@@ -666,9 +680,9 @@ function renderDiorama(force = false) {
   els.bierfabriekMeta.textContent = `${bierfabriekCount} actief`;
   els.bierfabriekVisual.classList.toggle("is-unowned", bierfabriekCount === 0);
   els.bierfabriekVisual.innerHTML = `
-    ${renderBierfabriekSvg()}
+    ${renderBierfabriekSvg(carnivalActive)}
     <p class="tap-caption">${
-      bierfabriekCount === 0 ? "Vanaf 16,50 mln biertjes" : "Fabriek brouwt voluit!"
+      bierfabriekCount === 0 ? `Vanaf ${formatBeers(BASE_COST_BY_ID.bierfabriek)} biertjes` : "Fabriek brouwt voluit!"
     }</p>
   `;
 
@@ -676,7 +690,7 @@ function renderDiorama(force = false) {
   els.brandsMeta.textContent = `${brandsTotal} actief`;
   els.brandsVisual.classList.toggle("is-unowned", brandsTotal === 0);
   els.brandsVisual.innerHTML = `
-    ${renderBeerBrandsSvg(state)}
+    ${renderBeerBrandsSvg(state, carnivalActive)}
     <p class="tap-caption">${
       brandsTotal === 0
         ? bierfabriekCount === 0
@@ -701,7 +715,8 @@ function renderShopStructure(force = false) {
     getBouwvalTapCount(state),
     getGlassTier(state),
     isCarnivalActive() ? 1 : 0,
-    isWhipActive() ? 1 : 0
+    isWhipActive() ? 1 : 0,
+    isFeverActive() ? 1 : 0
   ].join("|");
 
   if (!force && shopKey === lastShopStateKey) {
@@ -742,19 +757,20 @@ function renderShopStructure(force = false) {
 
   const carnivalActive = isCarnivalActive();
   const whipActive = isWhipActive();
+  const feverActive = isFeverActive();
 
   els.generatorsList.innerHTML = GENERATORS.map((gen) => {
     const owned = state.counts[gen.id] ?? 0;
     const unlocked = isGeneratorUnlocked(state, gen);
     const cost = getGeneratorBulkCost(gen.id, owned, buyQuantity);
-    const totalUnitBps = getGeneratorBps(state, gen.id, { whipActive, carnivalActive });
+    const totalUnitBps = getGeneratorBps(state, gen.id, { whipActive, carnivalActive, feverActive });
     const eachBps = owned > 0
       ? totalUnitBps / owned
-      : gen.baseBps * (carnivalActive ? 3 : 1);
+      : gen.baseBps * (carnivalActive ? 3 : 1) * (feverActive ? 2 : 1);
 
     return `
       <button type="button" class="shop-item generator-item ${unlocked ? "" : "is-locked"}" data-generator-id="${gen.id}">
-        <span class="shop-icon">${renderUnitIconSvg(gen.id, state)}</span>
+        <span class="shop-icon">${renderUnitIconSvg(gen.id, state, carnivalActive)}</span>
         <span class="shop-info">
           <span class="shop-name">${gen.name}</span>
           <span class="shop-desc">${unlocked ? gen.description : (gen.requiresLabel || gen.description)}</span>
@@ -866,6 +882,14 @@ function tick(now) {
   const whipActiveNow = isWhipActive();
   if (whipActiveNow !== lastWhipActive) {
     lastWhipActive = whipActiveNow;
+    renderDiorama(true);
+    renderShopStructure(true);
+  }
+
+  const carnivalActiveNow = isCarnivalActive();
+  if (carnivalActiveNow !== lastCarnivalActive) {
+    lastCarnivalActive = carnivalActiveNow;
+    syncGlassVisual(true);
     renderDiorama(true);
     renderShopStructure(true);
   }

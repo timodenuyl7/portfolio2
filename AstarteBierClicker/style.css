@@ -1309,18 +1309,63 @@ body.is-carnival .carnival-bunting {
   opacity: 1;
 }
 
+body.is-carnival .topbar {
+  border-bottom-color: rgba(46, 196, 182, 0.55);
+  background: linear-gradient(90deg, rgba(255, 111, 26, 0.2), rgba(46, 196, 182, 0.16), rgba(255, 71, 51, 0.2));
+}
+
 body.is-carnival .app-backdrop {
-  background-color: #3f0e06;
+  background-color: #36100a;
   background-image:
-    radial-gradient(ellipse 68% 48% at 15% 18%, rgba(255, 136, 20, 0.56) 0%, rgba(255, 136, 20, 0) 68%),
-    radial-gradient(ellipse 68% 50% at 85% 20%, rgba(46, 196, 182, 0.34) 0%, rgba(46, 196, 182, 0) 68%),
-    radial-gradient(ellipse 76% 56% at 50% 90%, rgba(255, 58, 42, 0.62) 0%, rgba(120, 12, 10, 0) 74%),
-    radial-gradient(circle, rgba(255, 224, 102, 0.24) 1.5px, transparent 1.8px);
+    radial-gradient(ellipse 68% 48% at 15% 18%, rgba(255, 136, 20, 0.68) 0%, rgba(255, 136, 20, 0) 68%),
+    radial-gradient(ellipse 68% 50% at 85% 20%, rgba(46, 196, 182, 0.48) 0%, rgba(46, 196, 182, 0) 68%),
+    radial-gradient(ellipse 76% 56% at 50% 90%, rgba(255, 58, 42, 0.66) 0%, rgba(120, 12, 10, 0) 74%),
+    radial-gradient(circle, rgba(255, 224, 102, 0.34) 2px, transparent 2.4px),
+    radial-gradient(circle, rgba(46, 196, 182, 0.26) 1.8px, transparent 2.2px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 34px 34px, 52px 52px;
+  background-position: 0 0, 0 0, 0 0, 0 0, 17px 14px;
 }
 
 body.is-carnival .panel {
-  border-color: rgba(255, 218, 99, 0.72);
-  box-shadow: 0 18px 48px rgba(255, 145, 24, 0.22), inset 0 1px 0 rgba(255, 238, 168, 0.24);
+  border-color: rgba(255, 218, 99, 0.78);
+  background:
+    radial-gradient(circle at 12% 12%, rgba(255, 159, 28, 0.16), transparent 44%),
+    radial-gradient(circle at 88% 18%, rgba(46, 196, 182, 0.14), transparent 46%),
+    linear-gradient(180deg, rgba(72, 18, 12, 0.92), rgba(34, 11, 14, 0.96));
+  box-shadow: 0 18px 48px rgba(255, 145, 24, 0.28), inset 0 1px 0 rgba(255, 238, 168, 0.28);
+}
+
+body.is-carnival .clicker-panel {
+  background:
+    radial-gradient(circle at 50% 56%, rgba(255, 176, 36, 0.36), rgba(46, 196, 182, 0.14) 48%, rgba(76, 14, 14, 0.96) 76%);
+}
+
+body.is-carnival .beer-sunburst {
+  background:
+    radial-gradient(circle, rgba(255, 218, 99, 0.42) 0%, rgba(46, 196, 182, 0.22) 45%, rgba(13, 11, 10, 0) 72%),
+    repeating-conic-gradient(from 0deg, rgba(255, 218, 99, 0.22) 0deg 10deg, rgba(46, 196, 182, 0.14) 10deg 20deg, rgba(255, 71, 51, 0.14) 20deg 30deg);
+  animation-duration: 9s;
+}
+
+body.is-carnival .visual-lane,
+body.is-carnival .tap-stage,
+body.is-carnival .venue-stage {
+  border-color: rgba(46, 196, 182, 0.56);
+  background:
+    radial-gradient(ellipse 65% 80% at 22% 18%, rgba(255, 159, 28, 0.26), transparent 72%),
+    radial-gradient(ellipse 65% 80% at 80% 20%, rgba(46, 196, 182, 0.24), transparent 72%),
+    linear-gradient(180deg, rgba(44, 14, 12, 0.92), rgba(26, 9, 14, 0.96));
+  box-shadow: inset 0 0 16px rgba(255, 218, 99, 0.12);
+}
+
+body.is-carnival .shop-item {
+  border-color: rgba(255, 218, 99, 0.42);
+  background: linear-gradient(135deg, rgba(64, 21, 14, 0.95), rgba(30, 18, 26, 0.95));
+}
+
+body.is-carnival .shop-item.is-affordable {
+  border-color: #2ec4b6;
+  box-shadow: 0 4px 18px rgba(46, 196, 182, 0.26), inset 0 0 0 1px rgba(255, 218, 99, 0.35);
 }
 
 body.is-carnival .carnival-label {
