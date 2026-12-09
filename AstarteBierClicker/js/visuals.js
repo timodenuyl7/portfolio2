@@ -127,35 +127,30 @@ export function renderMainBeerGlassSvg(glassTier = "grolsch") {
 }
 
 export function renderGroupieSpriteSvg(tier = "base", seed = 0) {
-  const isRobot = tier === "robot";
-  const hasShoes = tier === "shoes";
+  const hasShoes = tier === "shoes" || tier === "tray" || tier === "whip";
+  const hasTray = tier === "tray" || tier === "whip";
+  const isWhipped = tier === "whip";
   const skinColors = ["#eab991", "#dca279", "#f0c5a1"];
   const hairColors = ["#2b1e1a", "#513325", "#1c1716"];
   const skin = skinColors[seed % skinColors.length];
   const hair = hairColors[seed % hairColors.length];
 
-  const legFill = isRobot ? "#6b7780" : "#272b27";
-  const bodyFill = isRobot ? "#8e9aa2" : "#111312";
-  const bodyStroke = isRobot ? "#cbd4da" : "#2d2624";
-  const armFill = isRobot ? "#7f8b94" : "#111312";
-
   return `
-    <svg class="sprite-svg sprite-groupie ${isRobot ? "is-robot" : ""} ${hasShoes ? "has-shoes" : ""}" viewBox="0 0 84 96" width="58" height="66" aria-hidden="true">
-      <!-- Schaduw -->
+    <svg class="sprite-svg sprite-groupie ${hasShoes ? "has-shoes" : ""} ${hasTray ? "has-tray" : ""} ${isWhipped ? "has-whip" : ""}" viewBox="0 0 88 96" width="60" height="66" aria-hidden="true">
       <ellipse cx="42" cy="90" rx="22" ry="5" fill="#080606" fill-opacity="0.5" />
 
       ${hasShoes ? `
         <!-- Snelheidsstrepen voor hardloopschoenen -->
-        <g stroke="#f4c655" stroke-width="2" stroke-linecap="round" opacity="0.85">
-          <line x1="6" y1="68" x2="18" y2="68" />
-          <line x1="3" y1="76" x2="16" y2="76" />
-          <line x1="9" y1="84" x2="19" y2="84" />
+        <g stroke="${isWhipped ? "#ffe57a" : "#f4c655"}" stroke-width="2" stroke-linecap="round" opacity="0.88">
+          <line x1="5" y1="68" x2="17" y2="68" />
+          <line x1="2" y1="76" x2="15" y2="76" />
+          <line x1="8" y1="84" x2="18" y2="84" />
         </g>
       ` : ""}
 
       <!-- Benen -->
-      <rect class="leg-left" x="28" y="64" width="9" height="19" rx="3" fill="${legFill}" />
-      <rect class="leg-right" x="43" y="64" width="9" height="19" rx="3" fill="${legFill}" />
+      <rect class="leg-left" x="28" y="64" width="9" height="19" rx="3" fill="#272b27" />
+      <rect class="leg-right" x="43" y="64" width="9" height="19" rx="3" fill="#272b27" />
 
       ${hasShoes ? `
         <!-- Gouden hardloopschoenen -->
@@ -164,59 +159,90 @@ export function renderGroupieSpriteSvg(tier = "base", seed = 0) {
         <line x1="26" y1="85.5" x2="38" y2="85.5" stroke="#e84f3b" stroke-width="1.8" />
         <line x1="42" y1="85.5" x2="55" y2="85.5" stroke="#e84f3b" stroke-width="1.8" />
       ` : `
-        <rect x="27" y="80" width="11" height="6" rx="2.5" fill="${isRobot ? "#495157" : "#151211"}" />
-        <rect x="42" y="80" width="11" height="6" rx="2.5" fill="${isRobot ? "#495157" : "#151211"}" />
+        <rect x="27" y="80" width="11" height="6" rx="2.5" fill="#151211" />
+        <rect x="42" y="80" width="11" height="6" rx="2.5" fill="#151211" />
       `}
 
-      <!-- Romp (Groupie jasje of Robot pantser) -->
-      <rect x="22" y="34" width="36" height="34" rx="7" fill="${bodyFill}" stroke="${bodyStroke}" stroke-width="1.2" />
-      <rect x="16" y="40" width="8" height="18" rx="3" fill="${armFill}" />
-      <rect x="56" y="40" width="8" height="18" rx="3" fill="${armFill}" />
+      <!-- Romp: zwart Groupie jasje -->
+      <rect x="22" y="34" width="36" height="34" rx="7" fill="#111312" stroke="${isWhipped ? "#f4c655" : "#2d2624"}" stroke-width="1.2" />
+      <rect x="16" y="40" width="8" height="18" rx="3" fill="#111312" />
+      <rect x="56" y="40" width="8" height="18" rx="3" fill="#111312" />
 
-      ${isRobot ? `
-        <!-- Robot borstpaneel & Astarte kern -->
-        <rect x="27" y="40" width="26" height="18" rx="4" fill="#2b3136" stroke="#d6a64c" stroke-width="1" />
-        <circle cx="36" cy="48" r="2.8" fill="#e84f3b" />
-        <circle cx="44" cy="48" r="2.8" fill="#f4c655" />
-        <rect x="31" y="61" width="18" height="3" rx="1.5" fill="#d6a64c" />
-      ` : `
-        <!-- Zwart Groupie jasje met Astarte hart/ster borstteken -->
-        <circle cx="33" cy="44" r="3.2" fill="#e7493a" />
-        <circle cx="38" cy="44" r="3.2" fill="#e7493a" />
-        <polygon points="30,45 41,45 35.5,52" fill="#e7493a" />
-        <polygon points="48,39 49.5,43 53.5,43 50.2,45.5 51.5,49.5 48,47 44.5,49.5 45.8,45.5 42.5,43 46.5,43" fill="#e7493a" />
-      `}
+      <!-- Astarte hart & ster borstteken -->
+      <circle cx="33" cy="44" r="3.2" fill="#e7493a" />
+      <circle cx="38" cy="44" r="3.2" fill="#e7493a" />
+      <polygon points="30,45 41,45 35.5,52" fill="#e7493a" />
+      <polygon points="48,39 49.5,43 53.5,43 50.2,45.5 51.5,49.5 48,47 44.5,49.5 45.8,45.5 42.5,43 46.5,43" fill="#e7493a" />
 
       <!-- Hoofd -->
-      ${isRobot ? `
-        <line x1="40" y1="7" x2="40" y2="14" stroke="#cbd4da" stroke-width="2" />
-        <circle cx="40" cy="6" r="2.8" fill="#e84f3b" />
-        <rect x="27" y="13" width="26" height="22" rx="7" fill="#9ca7af" stroke="#dce3e8" stroke-width="1.2" />
-        <rect x="30" y="19" width="20" height="7" rx="3.5" fill="#171211" />
-        <rect x="32" y="21" width="16" height="3" rx="1.5" fill="#e84f3b" />
-        <circle cx="35" cy="22.5" r="1.2" fill="#f4c655" />
-        <circle cx="45" cy="22.5" r="1.2" fill="#f4c655" />
-      ` : `
-        <circle cx="40" cy="24" r="12" fill="${skin}" />
-        <ellipse cx="40" cy="16" rx="13" ry="6.5" fill="${hair}" />
-        <circle cx="36" cy="24" r="1.5" fill="#2e201b" />
-        <circle cx="44" cy="24" r="1.5" fill="#2e201b" />
-        <path d="M37 29 Q40 31.5 43 29" fill="none" stroke="#8a443c" stroke-width="1.5" stroke-linecap="round" />
-      `}
+      <circle cx="40" cy="24" r="12" fill="${skin}" />
+      <ellipse cx="40" cy="16" rx="13" ry="6.5" fill="${hair}" />
+      <circle cx="36" cy="24" r="1.5" fill="#2e201b" />
+      <circle cx="44" cy="24" r="1.5" fill="#2e201b" />
+      <path d="M37 29 Q40 31.5 43 29" fill="none" stroke="#8a443c" stroke-width="1.5" stroke-linecap="round" />
 
       <!-- Handen -->
-      <circle cx="20" cy="57" r="3.4" fill="${isRobot ? "#cbd4da" : skin}" />
-      <circle cx="60" cy="57" r="3.4" fill="${isRobot ? "#cbd4da" : skin}" />
+      <circle cx="20" cy="57" r="3.4" fill="${skin}" />
+      <circle cx="60" cy="57" r="3.4" fill="${skin}" />
 
-      <!-- Iconisch zwart-rood hartjesbierblad met gouden pilsjes -->
-      <g transform="translate(46, 46)">
-        <path d="M16 14 C11 8 2 10 3 18 C4 25 16 32 16 32 C16 32 28 25 29 18 C30 10 21 8 16 14 Z" fill="#151517" stroke="#d90000" stroke-width="2" />
-        <!-- Twee pilsjes op blad -->
-        <rect x="9" y="5" width="6" height="12" rx="1.5" fill="#eab334" stroke="#fff8ea" stroke-width="0.9" />
-        <rect x="8.5" y="3" width="7" height="3.2" rx="1.5" fill="#fff8ea" />
-        <rect x="17" y="6" width="6" height="12" rx="1.5" fill="#eab334" stroke="#fff8ea" stroke-width="0.9" />
-        <rect x="16.5" y="4" width="7" height="3.2" rx="1.5" fill="#fff8ea" />
-      </g>
+      ${hasTray ? `
+        <!-- Iconisch zwart-rood hartjesbierblad met 3 gouden pilsjes -->
+        <g transform="translate(47, 45)">
+          <path d="M17 14 C12 8 2 10 3 19 C4 26 17 34 17 34 C17 34 30 26 31 19 C32 10 22 8 17 14 Z" fill="#151517" stroke="#e21f18" stroke-width="2" />
+          <rect x="8" y="4" width="6" height="12" rx="1.5" fill="#eab334" stroke="#fff8ea" stroke-width="0.9" />
+          <rect x="7.5" y="2" width="7" height="3.2" rx="1.5" fill="#fff8ea" />
+          <rect x="14.5" y="1" width="6" height="12" rx="1.5" fill="#ffd44d" stroke="#fff8ea" stroke-width="0.9" />
+          <rect x="14" y="-1" width="7" height="3.2" rx="1.5" fill="#fff8ea" />
+          <rect x="21" y="5" width="6" height="12" rx="1.5" fill="#eab334" stroke="#fff8ea" stroke-width="0.9" />
+          <rect x="20.5" y="3" width="7" height="3.2" rx="1.5" fill="#fff8ea" />
+        </g>
+      ` : `
+        <!-- Standaard: twee losse pilsjes in de hand (nog zonder bierblad) -->
+        <g transform="translate(10, 41)">
+          <rect x="0" y="3" width="6.5" height="13" rx="1.5" fill="#eab334" stroke="#fff8ea" stroke-width="0.9" />
+          <rect x="-0.5" y="1" width="7.5" height="3.2" rx="1.4" fill="#fff8ea" />
+        </g>
+        <g transform="translate(61, 41)">
+          <rect x="0" y="3" width="6.5" height="13" rx="1.5" fill="#eab334" stroke="#fff8ea" stroke-width="0.9" />
+          <rect x="-0.5" y="1" width="7.5" height="3.2" rx="1.4" fill="#fff8ea" />
+        </g>
+      `}
+    </svg>
+  `;
+}
+
+export function renderWhipLidSvg() {
+  return `
+    <svg class="sprite-svg sprite-whip-lid" viewBox="0 0 96 90" width="72" height="64" aria-hidden="true">
+      <ellipse cx="42" cy="84" rx="22" ry="4.5" fill="#080606" fill-opacity="0.55" />
+      <!-- Benen -->
+      <rect x="29" y="61" width="8.5" height="19" rx="3" fill="#232623" />
+      <rect x="44" y="61" width="8.5" height="19" rx="3" fill="#232623" />
+
+      <!-- Zwart pak & rode Astarte cummerbund -->
+      <rect x="24" y="34" width="34" height="31" rx="6" fill="#111312" stroke="#f4c655" stroke-width="1.1" />
+      <rect x="25" y="43" width="32" height="11" fill="#d94037" />
+      <polygon points="35,34 47,34 41,42" fill="#f3eddf" />
+      <polygon points="39.5,35 42.5,35 41.8,44 40.2,44" fill="#d94037" />
+
+      <!-- Linkerarm met biertje -->
+      <rect x="17" y="38" width="7" height="16" rx="3" fill="#111312" />
+      <circle cx="20.5" cy="55" r="3" fill="#eab991" />
+
+      <!-- Rechterarm zwaaiend met zweep -->
+      <path d="M57 41 L69 27 L73 31 L60 45 Z" fill="#111312" />
+      <circle cx="70" cy="28" r="3.2" fill="#eab991" />
+      <path d="M71 26 C84 14 91 25 82 36 C74 45 86 52 93 44" fill="none" stroke="#c86e2b" stroke-width="2.6" stroke-linecap="round" />
+      <polygon points="90,41 95,43 92,47" fill="#ffe37a" />
+      <!-- Flits bij de zweepslag -->
+      <path d="M84 15 L88 10 M91 20 L95 19" stroke="#ffe37a" stroke-width="1.8" stroke-linecap="round" />
+
+      <!-- Hoofd -->
+      <circle cx="41" cy="23" r="11.5" fill="#eab991" />
+      <ellipse cx="41" cy="15.5" rx="12.5" ry="6" fill="#2b1e1a" />
+      <circle cx="37" cy="23" r="1.5" fill="#2b1d17" />
+      <circle cx="45" cy="23" r="1.5" fill="#2b1d17" />
+      <path d="M36 28 Q41 31 46 28" fill="none" stroke="#8e1916" stroke-width="1.8" stroke-linecap="round" />
     </svg>
   `;
 }
@@ -235,27 +261,22 @@ export function renderLidSpriteSvg(thirstLevel = 0, seed = 0, compact = false) {
       <ellipse cx="38" cy="83" rx="20" ry="4.5" fill="#080606" fill-opacity="0.5" />
       ${auraColor !== "none" ? `<circle cx="38" cy="44" r="30" fill="${auraColor}" fill-opacity="0.1" />` : ""}
 
-      <!-- Benen -->
       <rect x="26" y="61" width="8.5" height="19" rx="3" fill="#232623" />
       <rect x="41.5" y="61" width="8.5" height="19" rx="3" fill="#232623" />
 
-      <!-- Zwart pak met rode cummerbund en wit overhemd -->
       <rect x="21" y="34" width="34" height="31" rx="6" fill="#111312" />
       <rect x="22" y="43" width="32" height="11" fill="#d94037" />
       <polygon points="32,34 44,34 38,42" fill="#f3eddf" />
       <polygon points="36.5,35 39.5,35 38.8,44 37.2,44" fill="#d94037" />
 
-      <!-- Linkerarm -->
       <rect x="15" y="38" width="7" height="17" rx="3" fill="#111312" />
       <circle cx="18.5" cy="56" r="3" fill="${skin}" />
 
-      <!-- Rechterarm opgeheven met glas -->
       <path d="M54 41 L64 29 L68 33 L57 46 Z" fill="#111312" />
       <circle cx="65" cy="30" r="3.2" fill="${skin}" />
       <rect x="61" y="13" width="9" height="15" rx="2" fill="#eab334" stroke="#fff5e4" stroke-width="1" />
       <rect x="60" y="10.5" width="11" height="4" rx="1.8" fill="#fff8ea" />
 
-      <!-- Hoofd -->
       <circle cx="38" cy="23" r="11.5" fill="${skin}" />
       <ellipse cx="38" cy="15.5" rx="12.5" ry="6" fill="${hair}" />
       <circle cx="34" cy="23" r="1.5" fill="#2b1d17" />
@@ -327,21 +348,16 @@ export function renderBouwvalTapSvg(tapCount = 1, activePour = false) {
 
   const tapsMarkup = tapPositions.map((tx, idx) => `
     <g class="tap-spout" transform="translate(${tx}, 44)">
-      <!-- Kraankop zwart & rood -->
       <rect x="-9" y="0" width="18" height="26" rx="4" fill="#161416" stroke="#d6a64c" stroke-width="1.4" />
       <rect x="-6" y="4" width="12" height="18" rx="2" fill="#d92b24" />
-      <!-- Hendel -->
       <path d="M0 -18 L-3 4 L3 4 Z" fill="#161416" stroke="#e84f3b" stroke-width="1.3" />
       <circle cx="0" cy="-20" r="5" fill="#e84f3b" stroke="#f4c655" stroke-width="1.4" />
-      <!-- Tapmond -->
       <path d="M-4.5 26 L4.5 26 L3 36 L-3 36 Z" fill="#d6a64c" />
       ${activePour ? `
-        <!-- Gouden bierstraal & spetters -->
         <rect class="pour-stream delay-${idx}" x="-2.8" y="36" width="5.6" height="44" rx="2.5" fill="#ffd85c" fill-opacity="0.94" />
         <circle class="tap-splash delay-${idx}" cx="-6" cy="73" r="2.2" fill="#fff7d6" />
         <circle class="tap-splash delay-${idx}" cx="6" cy="72" r="2" fill="#ffd85c" />
       ` : ""}
-      <!-- Glas onder de kraan -->
       <path d="M-13 68 L13 68 L10 96 L-10 96 Z" fill="#211816" fill-opacity="0.7" stroke="#f7eedc" stroke-opacity="0.65" stroke-width="1.4" />
       <path d="M-11 75 L11 75 L9 94 L-9 94 Z" fill="#f4b72e" />
       <ellipse cx="0" cy="75" rx="11.5" ry="3.4" fill="#fff8ea" />
@@ -350,23 +366,18 @@ export function renderBouwvalTapSvg(tapCount = 1, activePour = false) {
 
   return `
     <svg class="bouwval-tap-svg" viewBox="0 0 260 170" width="260" height="170" aria-hidden="true">
-      <!-- Barblad & lekplaat -->
       <rect x="20" y="138" width="220" height="18" rx="5" fill="#321815" stroke="#f4c655" stroke-width="1.5" />
       <rect x="34" y="134" width="192" height="6" rx="2" fill="#141112" stroke="#6c5d56" stroke-width="1" />
 
-      <!-- Middenzuil (zwart-rood Astarte Bouwval) -->
       <rect x="108" y="66" width="44" height="72" rx="6" fill="#121012" stroke="#e84f3b" stroke-width="1.8" />
       <polygon points="108,74 152,96 152,114 108,92" fill="#9a1b17" />
       <polygon points="108,104 152,126 152,136 108,118" fill="#e84f3b" />
 
-      <!-- Bovenbrug voor 1, 2 of 3 taps -->
       <rect x="${barX}" y="42" width="${barWidth}" height="24" rx="8" fill="#161315" stroke="#f4c655" stroke-width="1.8" />
       <rect x="${barX + 6}" y="46" width="${barWidth - 12}" height="7" rx="3" fill="#b8211b" />
 
-      <!-- Tapkranen -->
       ${tapsMarkup}
 
-      <!-- Bouwval Schildje -->
       <rect x="115" y="114" width="30" height="16" rx="3" fill="#181210" stroke="#f4c655" stroke-width="1" />
       <text x="130" y="125" text-anchor="middle" font-size="8.5" font-weight="800" fill="#f4c655" font-family="system-ui, sans-serif">${count} TAP${count > 1 ? "S" : ""}</text>
     </svg>
@@ -378,7 +389,6 @@ export function renderSoosCartoonSvg(active = false) {
   const doorGlow = active ? "#ffd24a" : "#4a382e";
   return `
     <svg class="soos-cartoon-svg" viewBox="0 0 280 112" width="280" height="92" aria-hidden="true">
-      <!-- Donker mansardedak + middenkapel + ronde dakramen -->
       <polygon points="18,32 34,12 246,12 262,32" fill="#231f22" stroke="#141112" stroke-width="1.5" />
       <circle cx="70" cy="21" r="6" fill="#e8dfd2" stroke="#231f22" stroke-width="1.5" />
       <circle cx="70" cy="21" r="3" fill="#4f433c" />
@@ -388,21 +398,17 @@ export function renderSoosCartoonSvg(active = false) {
       <polygon points="118,8 140,1 162,8" fill="#2a2427" />
       <rect x="131" y="12" width="18" height="14" rx="1.5" fill="${windowFill}" stroke="#3b312c" stroke-width="1.2" />
 
-      <!-- Witte monumentale voorgevel -->
       <rect x="16" y="31" width="248" height="70" rx="2" fill="#faf3e8" stroke="#cfc3b2" stroke-width="1.5" />
-      <!-- Kroonlijst en middenrisaliet -->
       <rect x="14" y="30" width="252" height="5" rx="1" fill="#e8dfd0" stroke="#9e907e" stroke-width="1" />
       <rect x="112" y="34" width="56" height="67" fill="#fffaf2" stroke="#ded3c3" stroke-width="1.2" />
       <rect x="16" y="65" width="248" height="3.5" fill="#e4dacb" />
 
-      <!-- 5 Bovenramen -->
       <rect x="30" y="40" width="20" height="21" rx="1.5" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
       <rect x="69" y="40" width="20" height="21" rx="1.5" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
       <rect x="130" y="39" width="20" height="23" rx="1.5" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
       <rect x="191" y="40" width="20" height="21" rx="1.5" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
       <rect x="230" y="40" width="20" height="21" rx="1.5" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
 
-      <!-- Smeedijzeren balkonnetje midden -->
       <rect x="119" y="57" width="42" height="8" rx="1" fill="none" stroke="#2c2627" stroke-width="1.6" />
       <line x1="126" y1="57" x2="126" y2="65" stroke="#2c2627" stroke-width="1.2" />
       <line x1="133" y1="57" x2="133" y2="65" stroke="#2c2627" stroke-width="1.2" />
@@ -410,7 +416,6 @@ export function renderSoosCartoonSvg(active = false) {
       <line x1="147" y1="57" x2="147" y2="65" stroke="#2c2627" stroke-width="1.2" />
       <line x1="154" y1="57" x2="154" y2="65" stroke="#2c2627" stroke-width="1.2" />
 
-      <!-- 4 Boogramen begane grond + ronde voordeur -->
       <path d="M30 96 L30 79 A10 8 0 0 1 50 79 L50 96 Z" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
       <path d="M69 96 L69 79 A10 8 0 0 1 89 79 L89 96 Z" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
       <path d="M126 101 L126 78 A14 11 0 0 1 154 78 L154 101 Z" fill="${doorGlow}" stroke="#362a25" stroke-width="1.5" />
@@ -418,7 +423,6 @@ export function renderSoosCartoonSvg(active = false) {
       <path d="M230 96 L230 79 A10 8 0 0 1 250 79 L250 96 Z" fill="${windowFill}" stroke="#57483e" stroke-width="1.3" />
 
       ${active ? `
-        <!-- Tappers juichend met pils voor de Soos -->
         <g>
           <circle cx="105" cy="87" r="4.5" fill="#eab991" />
           <rect x="100" y="92" width="10" height="10" rx="2" fill="#151314" />
@@ -429,7 +433,6 @@ export function renderSoosCartoonSvg(active = false) {
         </g>
       ` : ""}
 
-      <!-- Zwart smeedijzeren hekwerk & boombakjes -->
       <line x1="12" y1="98" x2="268" y2="98" stroke="#181414" stroke-width="2" />
       <line x1="12" y1="104" x2="268" y2="104" stroke="#181414" stroke-width="2" />
       <path d="M24 94 v11 M38 94 v11 M52 94 v11 M66 94 v11 M80 94 v11 M94 94 v11 M186 94 v11 M200 94 v11 M214 94 v11 M228 94 v11 M242 94 v11 M256 94 v11" stroke="#181414" stroke-width="1.5" />
@@ -437,17 +440,105 @@ export function renderSoosCartoonSvg(active = false) {
   `;
 }
 
+export function renderPeppersCartoonSvg(active = false) {
+  const glowFill = active ? "#fff1bc" : "#cfc6b4";
+  return `
+    <svg class="peppers-cartoon-svg" viewBox="0 0 280 112" width="280" height="92" aria-hidden="true">
+      <!-- Donker pannendak & stepped zijmuurtjes -->
+      <polygon points="24,25 48,7 232,7 256,25" fill="#2e2a29" stroke="#181515" stroke-width="1.4" />
+      <rect x="18" y="15" width="12" height="45" fill="#594731" stroke="#2c2219" stroke-width="1.2" />
+      <rect x="250" y="18" width="12" height="42" fill="#594731" stroke="#2c2219" stroke-width="1.2" />
+
+      <!-- Witte dakgoot -->
+      <rect x="26" y="23" width="228" height="4.5" rx="1" fill="#ece5da" stroke="#3c342e" stroke-width="1" />
+
+      <!-- Geelbruine bakstenen bovenverdieping -->
+      <rect x="24" y="27" width="232" height="34" fill="#a8864e" stroke="#614b27" stroke-width="1.3" />
+      <line x1="25" y1="35" x2="255" y2="35" stroke="#85693a" stroke-width="0.7" opacity="0.55" />
+      <line x1="25" y1="45" x2="255" y2="45" stroke="#85693a" stroke-width="0.7" opacity="0.55" />
+
+      <!-- Bovenraam links (3-delig) met feestend publiek-silhouet -->
+      <rect x="34" y="31" width="90" height="23" fill="${glowFill}" stroke="#191616" stroke-width="2" />
+      <line x1="64" y1="31" x2="64" y2="54" stroke="#191616" stroke-width="1.8" />
+      <line x1="94" y1="31" x2="94" y2="54" stroke="#191616" stroke-width="1.8" />
+      <path d="M36 53 L41 42 L45 48 L48 37 L53 47 L60 45 L62 53 Z" fill="#181515" />
+      <path d="M96 53 L101 44 L106 39 L109 47 L115 36 L119 46 L122 53 Z" fill="#181515" />
+      <path d="M65 53 Q79 44 93 53 Z" fill="#181515" />
+      <!-- Bloembakjes onder bovenraam links -->
+      <rect x="36" y="54" width="26" height="4" fill="#2c241e" />
+      <rect x="66" y="54" width="26" height="4" fill="#2c241e" />
+      <rect x="96" y="54" width="26" height="4" fill="#2c241e" />
+      <circle cx="42" cy="54" r="2" fill="#e9dff2" /><circle cx="52" cy="54" r="2" fill="#70b35e" />
+      <circle cx="74" cy="54" r="2" fill="#e9dff2" /><circle cx="84" cy="54" r="2" fill="#70b35e" />
+      <circle cx="104" cy="54" r="2" fill="#e9dff2" /><circle cx="114" cy="54" r="2" fill="#70b35e" />
+
+      <!-- Bovenraam rechts (2-delig) -->
+      <rect x="192" y="33" width="52" height="21" fill="${glowFill}" stroke="#191616" stroke-width="2" />
+      <line x1="218" y1="33" x2="218" y2="54" stroke="#191616" stroke-width="1.8" />
+      <path d="M194 53 L199 45 L205 39 L210 47 L216 44 L217 53 Z" fill="#181515" />
+      <path d="M219 53 L224 46 L229 38 L234 45 L242 43 L243 53 Z" fill="#181515" />
+      <rect x="194" y="54" width="48" height="4" fill="#2c241e" />
+      <circle cx="204" cy="54" r="2" fill="#e9dff2" /><circle cx="222" cy="54" r="2" fill="#70b35e" /><circle cx="236" cy="54" r="2" fill="#e9dff2" />
+
+      <!-- Iconic "Café SGT PEPPERS Stratumseind 49" bord -->
+      <ellipse cx="158" cy="46" rx="24" ry="15" fill="#d92b24" stroke="#fff6e6" stroke-width="1.2" />
+      <text x="158" y="39" text-anchor="middle" font-size="6.2" font-weight="800" fill="#fff8ea" font-family="system-ui, sans-serif">Café</text>
+      <rect x="131" y="40.5" width="54" height="10.5" rx="2" fill="#2c88a3" stroke="#fff8ea" stroke-width="0.8" />
+      <text x="158" y="48.2" text-anchor="middle" font-size="7.4" font-weight="900" fill="#ffffff" font-family="system-ui, sans-serif">PEPPERS</text>
+      <rect x="122" y="41.5" width="12" height="8" rx="1.2" fill="#2c88a3" stroke="#fff8ea" stroke-width="0.6" />
+      <text x="128" y="47.2" text-anchor="middle" font-size="4.4" font-weight="800" fill="#ffffff" font-family="system-ui, sans-serif">SGT</text>
+
+      <!-- Rode kroegpui begane grond -->
+      <rect x="18" y="60" width="244" height="46" rx="2" fill="#921a1c" stroke="#420b0b" stroke-width="1.4" />
+      <!-- Donkere bovenbalk met PUB · TAPPERIJ · KROEG · CAFE -->
+      <rect x="18" y="60" width="244" height="10" fill="#1b1414" />
+      <g fill="#1b1414" stroke="#d9b36c" stroke-width="0.7">
+        <rect x="26" y="61.5" width="32" height="7" rx="1" />
+        <rect x="70" y="61.5" width="36" height="7" rx="1" />
+        <rect x="118" y="61.5" width="34" height="7" rx="1" />
+        <rect x="164" y="61.5" width="32" height="7" rx="1" />
+        <rect x="208" y="61.5" width="34" height="7" rx="1" />
+      </g>
+      <g fill="#fff4d8" font-size="4.6" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">
+        <text x="42" y="66.7">PUB</text>
+        <text x="88" y="66.7">TAPPERIJ</text>
+        <text x="135" y="66.7">KROEG</text>
+        <text x="180" y="66.7">CAFE</text>
+        <text x="225" y="66.7">BAR</text>
+      </g>
+
+      <!-- Ruitjesdeuren -->
+      <rect x="64" y="72" width="54" height="34" fill="#171313" stroke="#361818" stroke-width="1" />
+      <rect x="188" y="72" width="44" height="34" fill="#171313" stroke="#361818" stroke-width="1" />
+      <g fill="${active ? "#f2c65a" : "#3a322d"}" opacity="0.78">
+        <rect x="69" y="75" width="8" height="6" /><rect x="80" y="75" width="8" height="6" /><rect x="94" y="75" width="8" height="6" /><rect x="105" y="75" width="8" height="6" />
+        <rect x="69" y="83" width="8" height="6" /><rect x="80" y="83" width="8" height="6" /><rect x="94" y="83" width="8" height="6" /><rect x="105" y="83" width="8" height="6" />
+        <rect x="193" y="75" width="8" height="6" /><rect x="204" y="75" width="8" height="6" /><rect x="218" y="75" width="8" height="6" />
+        <rect x="193" y="83" width="8" height="6" /><rect x="204" y="83" width="8" height="6" /><rect x="218" y="83" width="8" height="6" />
+      </g>
+
+      <!-- Posters EIN · DHO · VEN -->
+      <rect x="26" y="72" width="32" height="30" rx="1" fill="#211818" stroke="#d9b36c" stroke-width="1.2" />
+      <text x="42" y="96" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff7e2" font-family="system-ui, sans-serif">EIN</text>
+
+      <rect x="124" y="73" width="30" height="29" rx="1" fill="#211818" stroke="#d9b36c" stroke-width="1.2" />
+      <text x="139" y="96" text-anchor="middle" font-size="8.2" font-weight="900" fill="#fff7e2" font-family="system-ui, sans-serif">DHO</text>
+
+      <rect x="159" y="73" width="24" height="29" rx="1" fill="#211818" stroke="#d9b36c" stroke-width="1.2" />
+      <text x="171" y="96" text-anchor="middle" font-size="8" font-weight="900" fill="#fff7e2" font-family="system-ui, sans-serif">VEN</text>
+    </svg>
+  `;
+}
+
 export function renderDispuutshuisSvg() {
   return `
     <svg viewBox="0 0 260 96" width="260" height="84" aria-hidden="true">
-      <!-- Dispuutshuis met bierhalende foeten -->
       <rect x="14" y="24" width="96" height="62" rx="3" fill="#2c1110" stroke="#f4c655" stroke-width="1.5" />
       <polygon points="10,25 62,4 114,25" fill="#d92b24" stroke="#f4c655" stroke-width="1.4" />
       <rect x="24" y="34" width="16" height="20" rx="2" fill="#ffd95c" />
       <rect x="52" y="34" width="16" height="20" rx="2" fill="#ffd95c" />
       <rect x="80" y="34" width="16" height="20" rx="2" fill="#ffd95c" />
       <rect x="52" y="60" width="20" height="26" rx="2" fill="#140c0c" stroke="#e84f3b" stroke-width="1.2" />
-      <!-- Bierhalende foeten met kratten -->
       <g class="foet-runner f1" transform="translate(132, 36)">
         <circle cx="12" cy="10" r="7" fill="#eab991" />
         <rect x="4" y="18" width="16" height="22" rx="4" fill="#171516" stroke="#e84f3b" stroke-width="1" />
@@ -469,7 +560,6 @@ export function renderDispuutshuisSvg() {
 export function renderStratumSvg() {
   return `
     <svg viewBox="0 0 280 90" width="280" height="82" aria-hidden="true">
-      <!-- Rij feestelijke Stratumseind panden -->
       <rect x="8" y="24" width="54" height="58" rx="3" fill="#4f1210" stroke="#f4c655" stroke-width="1.3" />
       <polygon points="8,24 35,8 62,24" fill="#c9231d" />
       <rect x="16" y="34" width="14" height="16" rx="2" fill="#ffe16a" />
@@ -499,20 +589,17 @@ export function renderStratumSvg() {
 export function renderBierfabriekSvg() {
   return `
     <svg viewBox="0 0 280 94" width="280" height="84" aria-hidden="true">
-      <!-- Schoorstenen met gouden schuimstoom -->
       <rect x="34" y="8" width="14" height="32" rx="2" fill="#8e1916" stroke="#f4c655" stroke-width="1.3" />
       <rect x="60" y="12" width="14" height="28" rx="2" fill="#8e1916" stroke="#f4c655" stroke-width="1.3" />
       <circle cx="41" cy="5" r="5" fill="#fff4d6" fill-opacity="0.7" />
       <circle cx="67" cy="8" r="4.5" fill="#fff4d6" fill-opacity="0.65" />
 
-      <!-- Fabriekshal & koperen/gouden brouwketels -->
       <rect x="18" y="36" width="142" height="50" rx="5" fill="#251011" stroke="#e84f3b" stroke-width="1.6" />
       <rect x="166" y="28" width="38" height="58" rx="14" fill="#e59b1a" stroke="#fff6d9" stroke-width="1.4" />
       <rect x="212" y="28" width="38" height="58" rx="14" fill="#f4b728" stroke="#fff6d9" stroke-width="1.4" />
       <path d="M166 44 L204 44" stroke="#9b1a16" stroke-width="3" />
       <path d="M212 44 L250 44" stroke="#9b1a16" stroke-width="3" />
 
-      <!-- Astarte fabrieksschild & buis -->
       <rect x="30" y="48" width="118" height="22" rx="4" fill="#b8211b" stroke="#ffd45a" stroke-width="1.2" />
       <text x="89" y="62.5" text-anchor="middle" font-size="9" font-weight="800" fill="#fff8e1" font-family="system-ui, sans-serif">ASTARTE BROUWERIJ</text>
       <path d="M160 66 L262 66" stroke="#ffd85c" stroke-width="5" stroke-linecap="round" />
@@ -520,9 +607,105 @@ export function renderBierfabriekSvg() {
   `;
 }
 
+export function renderBrandIconSvg(brandId) {
+  if (brandId === "grolsch") {
+    return `
+      <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+        <rect x="4" y="4" width="56" height="56" rx="10" fill="#132c19" stroke="#f4c655" stroke-width="1.6" />
+        <rect x="25" y="10" width="14" height="9" rx="2" fill="#e5efe5" />
+        <path d="M26 19 L38 19 L43 30 L43 54 L21 54 L21 30 Z" fill="#24783a" stroke="#9fe2aa" stroke-width="1.2" />
+        <rect x="23" y="33" width="18" height="12" rx="2" fill="#fff7e2" />
+        <circle cx="32" cy="39" r="4" fill="#d92b24" />
+        <path d="M25 14 C21 15 21 23 25 24 M39 14 C43 15 43 23 39 24" fill="none" stroke="#cfd8dc" stroke-width="1.5" />
+      </svg>`;
+  }
+  if (brandId === "hertogJan") {
+    return `
+      <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+        <rect x="4" y="4" width="56" height="56" rx="10" fill="#2d180e" stroke="#f4c655" stroke-width="1.6" />
+        <path d="M26 11 L38 11 L40 20 L45 27 L45 53 L19 53 L19 27 L24 20 Z" fill="#6b3d22" stroke="#d6a64c" stroke-width="1.4" />
+        <rect x="21" y="31" width="22" height="14" rx="2" fill="#f3e6cb" />
+        <text x="32" y="41" text-anchor="middle" font-size="8.5" font-weight="900" fill="#4f2712" font-family="system-ui, sans-serif">HJ</text>
+      </svg>`;
+  }
+  return `
+    <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+      <rect x="4" y="4" width="56" height="56" rx="10" fill="#2b1212" stroke="#f4c655" stroke-width="1.6" />
+      <path d="M18 18 L46 18 C44 31 38 38 35 40 L35 50 L43 53 L21 53 L29 50 L29 40 C26 38 20 31 18 18 Z" fill="#f2b522" stroke="#fff6e5" stroke-width="1.4" />
+      <path d="M18 18 C18 12 25 10 32 12 C39 10 46 12 46 18 Z" fill="#fff9ec" />
+      <polygon points="27,13 32,6 37,13" fill="#e2231a" />
+      <circle cx="32" cy="30" r="5" fill="#fff8ea" />
+    </svg>`;
+}
+
+export function renderBeerBrandsSvg(state) {
+  const grolschOwned = (state.counts?.grolsch ?? 0) > 0;
+  const hjOwned = (state.counts?.hertogJan ?? 0) > 0;
+  const chouffeOwned = (state.counts?.laChouffe ?? 0) > 0;
+  return `
+    <svg viewBox="0 0 280 86" width="280" height="78" aria-hidden="true">
+      <!-- Grolsch Beugel -->
+      <g opacity="${grolschOwned ? 1 : 0.35}" transform="translate(18, 6)">
+        <rect x="6" y="4" width="64" height="68" rx="8" fill="#132c19" stroke="${grolschOwned ? "#f4c655" : "#6c5d56"}" stroke-width="1.4" />
+        <rect x="33" y="10" width="10" height="8" rx="2" fill="#eef4ee" />
+        <path d="M32 18 L44 18 L47 26 L47 54 L29 54 L29 26 Z" fill="#24783a" stroke="#9fe2aa" stroke-width="1" />
+        <rect x="30" y="31" width="16" height="9" rx="1.5" fill="#fff7e2" />
+        <text x="38" y="66" text-anchor="middle" font-size="7.5" font-weight="800" fill="#fff6de" font-family="system-ui, sans-serif">GROLSCH</text>
+      </g>
+      <!-- Hertog Jan Kruik -->
+      <g opacity="${hjOwned ? 1 : 0.35}" transform="translate(102, 6)">
+        <rect x="6" y="4" width="64" height="68" rx="8" fill="#2d180e" stroke="${hjOwned ? "#f4c655" : "#6c5d56"}" stroke-width="1.4" />
+        <path d="M33 11 L43 11 L45 18 L49 25 L49 54 L27 54 L27 25 L31 18 Z" fill="#734224" stroke="#d6a64c" stroke-width="1.2" />
+        <rect x="29" y="29" width="18" height="11" rx="1.5" fill="#f3e6cb" />
+        <text x="38" y="37" text-anchor="middle" font-size="7" font-weight="900" fill="#4f2712" font-family="system-ui, sans-serif">HJ</text>
+        <text x="38" y="66" text-anchor="middle" font-size="7.5" font-weight="800" fill="#fff6de" font-family="system-ui, sans-serif">HERTOG JAN</text>
+      </g>
+      <!-- La Chouffe Kelk -->
+      <g opacity="${chouffeOwned ? 1 : 0.35}" transform="translate(186, 6)">
+        <rect x="6" y="4" width="64" height="68" rx="8" fill="#2b1212" stroke="${chouffeOwned ? "#f4c655" : "#6c5d56"}" stroke-width="1.4" />
+        <path d="M27 20 L49 20 C47 32 42 37 40 39 L40 49 L46 53 L30 53 L36 49 L36 39 C34 37 29 32 27 20 Z" fill="#f2b522" stroke="#fff6e5" stroke-width="1.2" />
+        <path d="M27 20 C28 15 34 14 38 16 C42 14 48 15 49 20 Z" fill="#fff9ec" />
+        <polygon points="34,15 38,9 42,15" fill="#e2231a" />
+        <text x="38" y="66" text-anchor="middle" font-size="7.2" font-weight="800" fill="#fff6de" font-family="system-ui, sans-serif">LA CHOUFFE</text>
+      </g>
+    </svg>
+  `;
+}
+
+export function renderGoldenKegSvg() {
+  return `
+    <svg class="golden-keg-svg" viewBox="0 0 72 80" width="62" height="68" aria-hidden="true">
+      <defs>
+        <linearGradient id="golden-keg-metal" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fff4b0" />
+          <stop offset="45%" stop-color="#ffd23d" />
+          <stop offset="100%" stop-color="#b86b08" />
+        </linearGradient>
+      </defs>
+      <circle cx="36" cy="40" r="32" fill="rgba(255, 224, 90, 0.25)" />
+      <!-- Fustje lichaam -->
+      <rect x="16" y="14" width="40" height="54" rx="10" fill="url(#golden-keg-metal)" stroke="#fff8de" stroke-width="2" />
+      <!-- Ribben & Astarte band -->
+      <rect x="13" y="22" width="46" height="5" rx="2.5" fill="#d99018" stroke="#fff6d4" stroke-width="1" />
+      <rect x="14" y="34" width="44" height="14" fill="#a81b17" stroke="#ffd85c" stroke-width="1.2" />
+      <rect x="13" y="54" width="46" height="5" rx="2.5" fill="#d99018" stroke="#fff6d4" stroke-width="1" />
+      <text x="36" y="44" text-anchor="middle" font-size="9" font-weight="900" fill="#ffe785" font-family="system-ui, sans-serif">'VO</text>
+      <!-- Schuim & glinstering -->
+      <ellipse cx="36" cy="14" rx="16" ry="3.5" fill="#fff7da" />
+      <path d="M56 12 L60 7 M62 18 L66 17" stroke="#fff7d4" stroke-width="2" stroke-linecap="round" />
+    </svg>
+  `;
+}
+
 export function renderUnitIconSvg(generatorId, state) {
   if (generatorId === "groupie") {
-    const tier = state.upgrades?.groupie_robot ? "robot" : state.upgrades?.groupie_shoes ? "shoes" : "base";
+    const tier = state.upgrades?.groupie_whip
+      ? "whip"
+      : state.upgrades?.groupie_tray
+      ? "tray"
+      : state.upgrades?.groupie_shoes
+      ? "shoes"
+      : "base";
     return renderGroupieSpriteSvg(tier, 0);
   }
   if (generatorId === "lid") {
@@ -533,17 +716,13 @@ export function renderUnitIconSvg(generatorId, state) {
     const tapCount = state.upgrades?.tap_3 ? 3 : state.upgrades?.tap_2 ? 2 : 1;
     return renderBouwvalTapSvg(tapCount, false);
   }
-  if (generatorId === "dispuutshuis") {
-    return renderDispuutshuisSvg();
-  }
-  if (generatorId === "soos") {
-    return renderSoosCartoonSvg(true);
-  }
-  if (generatorId === "stratum") {
-    return renderStratumSvg();
-  }
-  if (generatorId === "bierfabriek") {
-    return renderBierfabriekSvg();
+  if (generatorId === "dispuutshuis") return renderDispuutshuisSvg();
+  if (generatorId === "soos") return renderSoosCartoonSvg(true);
+  if (generatorId === "peppers") return renderPeppersCartoonSvg(true);
+  if (generatorId === "stratum") return renderStratumSvg();
+  if (generatorId === "bierfabriek") return renderBierfabriekSvg();
+  if (generatorId === "grolsch" || generatorId === "hertogJan" || generatorId === "laChouffe") {
+    return renderBrandIconSvg(generatorId);
   }
   return "";
 }
@@ -558,15 +737,23 @@ export function renderUpgradeIconSvg(upgradeId) {
           <line x1="12" y1="30" x2="35" y2="30" stroke="#e84f3b" stroke-width="2" />
           <line x1="8" y1="18" x2="15" y2="18" stroke="#f4c655" stroke-width="2" stroke-linecap="round" />
         </svg>`;
-    case "groupie_robot":
+    case "groupie_tray":
       return `
         <svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true">
-          <rect x="4" y="4" width="40" height="40" rx="8" fill="#181c20" stroke="#e84f3b" stroke-width="1.5" />
-          <line x1="24" y1="9" x2="24" y2="14" stroke="#cbd4da" stroke-width="2" />
-          <circle cx="24" cy="8" r="2.5" fill="#e84f3b" />
-          <rect x="13" y="14" width="22" height="20" rx="6" fill="#9ca7af" stroke="#eef2f5" stroke-width="1.2" />
-          <rect x="16" y="20" width="16" height="6" rx="3" fill="#14100f" />
-          <rect x="18" y="21.5" width="12" height="3" rx="1.5" fill="#e84f3b" />
+          <rect x="4" y="4" width="40" height="40" rx="8" fill="#1e1111" stroke="#e84f3b" stroke-width="1.5" />
+          <path d="M24 21 C19 14 9 16 10 26 C11 33 24 40 24 40 C24 40 37 33 38 26 C39 16 29 14 24 21 Z" fill="#151517" stroke="#e21f18" stroke-width="2.2" />
+          <rect x="16" y="10" width="6" height="12" rx="1.5" fill="#f4b728" stroke="#fff7e6" stroke-width="1" />
+          <rect x="26" y="10" width="6" height="12" rx="1.5" fill="#f4b728" stroke="#fff7e6" stroke-width="1" />
+          <rect x="15.5" y="8" width="7" height="3" rx="1.5" fill="#fff8ea" />
+          <rect x="25.5" y="8" width="7" height="3" rx="1.5" fill="#fff8ea" />
+        </svg>`;
+    case "groupie_whip":
+      return `
+        <svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true">
+          <rect x="4" y="4" width="40" height="40" rx="8" fill="#2a1110" stroke="#f4c655" stroke-width="1.5" />
+          <path d="M12 36 L22 26" stroke="#8b4513" stroke-width="3.2" stroke-linecap="round" />
+          <path d="M21 26 C30 14 38 18 33 28 C29 35 37 38 40 30" fill="none" stroke="#d98736" stroke-width="2.4" stroke-linecap="round" />
+          <path d="M35 12 L38 8 M40 16 L44 15" stroke="#ffe37a" stroke-width="2" stroke-linecap="round" />
         </svg>`;
     case "lid_thirst_1":
     case "lid_thirst_2":
@@ -620,6 +807,16 @@ export function renderUpgradeIconSvg(upgradeId) {
           <rect x="30" y="21" width="5" height="6" fill="#ffd85c" />
           <rect x="21" y="30" width="6" height="8" fill="#d92b24" />
         </svg>`;
+    case "peppers_kroeg":
+      return `
+        <svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true">
+          <rect x="4" y="4" width="40" height="40" rx="8" fill="#381010" stroke="#f4c655" stroke-width="1.5" />
+          <rect x="9" y="10" width="30" height="14" fill="#a8864e" />
+          <rect x="9" y="24" width="30" height="15" fill="#921a1c" />
+          <ellipse cx="24" cy="18" rx="10" ry="6" fill="#d92b24" />
+          <rect x="11" y="15" width="26" height="5.5" rx="1.5" fill="#2c88a3" />
+          <text x="24" y="19.3" text-anchor="middle" font-size="4.4" font-weight="900" fill="#ffffff" font-family="system-ui, sans-serif">PEPPERS</text>
+        </svg>`;
     case "stratum_kroegentocht":
       return `
         <svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true">
@@ -634,6 +831,12 @@ export function renderUpgradeIconSvg(upgradeId) {
           <rect x="11" y="14" width="11" height="22" rx="4" fill="#f4b728" stroke="#fff6e5" stroke-width="1" />
           <rect x="26" y="14" width="11" height="22" rx="4" fill="#f4b728" stroke="#fff6e5" stroke-width="1" />
         </svg>`;
+    case "grolsch_beugel":
+      return renderBrandIconSvg("grolsch");
+    case "hertog_jan_vat":
+      return renderBrandIconSvg("hertogJan");
+    case "la_chouffe_kabouter":
+      return renderBrandIconSvg("laChouffe");
     default:
       return "";
   }

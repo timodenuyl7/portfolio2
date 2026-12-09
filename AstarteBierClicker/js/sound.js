@@ -49,15 +49,15 @@ class ClickerSound {
     osc.stop(start + duration + 0.02);
   }
 
-  fizz(duration = 0.08, volume = 0.032) {
+  fizz(duration = 0.08, volume = 0.032, delay = 0, filterFreq = 2400) {
     const ctx = this.ensureContext();
     if (!ctx || !this.noiseBuffer) return;
-    const start = ctx.currentTime;
+    const start = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.setValueAtTime(2400, start);
+    filter.frequency.setValueAtTime(filterFreq, start);
     filter.Q.setValueAtTime(1.2, start);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, start);
@@ -91,16 +91,45 @@ class ClickerSound {
     this.tone(1046.5, 0.22, { type: "triangle", volume: 0.095, delay: 0.18 });
   }
 
+  playCarnivalStart() {
+    const notes = [523.25, 659.25, 783.99, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, idx) => {
+      this.tone(freq, idx === notes.length - 1 ? 0.28 : 0.1, {
+        type: "triangle",
+        volume: 0.095,
+        delay: idx * 0.075
+      });
+    });
+  }
+
+  playCelebrate1989() {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, idx) => {
+      this.tone(freq, 0.22, { type: "triangle", volume: 0.09, delay: idx * 0.065 });
+    });
+  }
+
+  playGoldenKeg() {
+    this.tone(783.99, 0.08, { type: "sine", volume: 0.09 });
+    this.tone(987.77, 0.08, { type: "sine", volume: 0.09, delay: 0.05 });
+    this.tone(1318.51, 0.18, { type: "triangle", volume: 0.1, delay: 0.1 });
+  }
+
+  playWhip() {
+    this.tone(240, 0.08, { type: "sawtooth", volume: 0.06, endFreq: 1400 });
+    this.fizz(0.09, 0.085, 0.065, 3200);
+    this.tone(1100, 0.06, { type: "triangle", volume: 0.075, endFreq: 280, delay: 0.07 });
+  }
+
   playBuyUnit() {
     this.tone(392, 0.08, { type: "triangle", volume: 0.08, endFreq: 523.25 });
     this.tone(659.25, 0.11, { type: "triangle", volume: 0.075, delay: 0.045 });
   }
 
-  playUpgrade(isRobot = false) {
-    if (isRobot) {
-      this.tone(440, 0.07, { type: "square", volume: 0.045 });
-      this.tone(880, 0.08, { type: "square", volume: 0.045, delay: 0.065 });
-      this.tone(1318.5, 0.16, { type: "triangle", volume: 0.08, delay: 0.13 });
+  playUpgrade(isSpecial = false) {
+    if (isSpecial) {
+      this.tone(587.33, 0.08, { type: "triangle", volume: 0.085 });
+      this.tone(880, 0.09, { type: "triangle", volume: 0.085, delay: 0.06 });
+      this.tone(1174.66, 0.18, { type: "triangle", volume: 0.095, delay: 0.12 });
       return;
     }
     this.tone(587.33, 0.08, { type: "triangle", volume: 0.08 });

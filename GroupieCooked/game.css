@@ -270,6 +270,14 @@ body[data-device-mode="phone"][data-phone-controls="active"] .phone-controls {
   background: #d92b24;
   border-color: #f7e7c6;
 }
+.phone-puzzle-cell.is-half-black {
+  background: linear-gradient(90deg, #121212 50%, #27201e 50%);
+  border-color: #d6a64c;
+}
+.phone-puzzle-cell.is-half-red {
+  background: linear-gradient(90deg, #d92b24 50%, #27201e 50%);
+  border-color: #f4c655;
+}
 .phone-saldo {
   margin-top: 3px;
   font-size: 8px;
@@ -418,6 +426,16 @@ body[data-device-mode="phone"][data-phone-controls="active"] .phone-controls {
 }
 .phone-push-btn:active {
   background: #5a1c17;
+}
+.phone-dance-btn {
+  background: #231917;
+  border: 1px solid #d6a64c;
+  color: #ffe29a;
+}
+.phone-dance-btn.is-active {
+  background: #8e1916;
+  border-color: #fff2b2;
+  color: #fff8e9;
 }
 .phone-sprint-btn {
   background: #231b11;

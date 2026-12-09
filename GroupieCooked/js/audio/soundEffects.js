@@ -166,6 +166,19 @@ class SoundEffects {
     this.tone(360, 0.09, { type: "sine", volume: 0.065, endFreq: 720 });
     this.noiseBurst(0.1, { filterFreq: 2200, q: 1.2, volume: 0.04 });
   }
+
+  playExplosion() {
+    this.tone(130, 0.34, { type: "sawtooth", volume: 0.14, endFreq: 38 });
+    this.tone(85, 0.38, { type: "triangle", volume: 0.14, endFreq: 32, delay: 0.02 });
+    this.noiseBurst(0.32, { filterFreq: 520, q: 0.7, volume: 0.14 });
+    this.noiseBurst(0.2, { filterFreq: 1400, q: 1.0, volume: 0.09, delay: 0.04 });
+  }
+
+  playDance() {
+    this.tone(440, 0.08, { type: "triangle", volume: 0.08 });
+    this.tone(554.37, 0.08, { type: "triangle", volume: 0.08, delay: 0.06 });
+    this.tone(659.25, 0.12, { type: "triangle", volume: 0.09, delay: 0.12 });
+  }
 }
 
 export const soundEffects = new SoundEffects();

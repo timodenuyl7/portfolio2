@@ -1,17 +1,24 @@
 import {
+  CARNIVAL_DURATION_SEC,
+  CARNIVAL_INTERVAL_SEC,
   GENERATORS,
   UPGRADES,
+  WHIP_DURATION_SEC,
+  WHIP_INTERVAL_SEC,
   clearSavedState,
+  computeHighest89Power,
   createInitialState,
   formatBeers,
   getBouwvalTapCount,
   getClickPower,
+  getComboMultiplier,
   getGeneratorBps,
   getGeneratorBulkCost,
   getGlassTier,
   getGroupieTier,
   getLidThirstLevel,
   getTotalBps,
+  isGeneratorUnlocked,
   isSoundMuted,
   loadSavedState,
   persistState,
@@ -19,22 +26,30 @@ import {
 } from "./gameData.js";
 import { clickerSound } from "./sound.js";
 import {
+  renderBeerBrandsSvg,
   renderBeerFlowBackdropSvg,
   renderBierfabriekSvg,
   renderBouwvalTapSvg,
   renderDispuutshuisSvg,
+  renderGoldenKegSvg,
   renderGroupieSpriteSvg,
   renderLidSpriteSvg,
   renderMainBeerGlassSvg,
+  renderPeppersCartoonSvg,
   renderSoosCartoonSvg,
   renderStratumSvg,
   renderUnitIconSvg,
-  renderUpgradeIconSvg
+  renderUpgradeIconSvg,
+  renderWhipLidSvg
 } from "./visuals.js";
 
 const els = {
   clickerPanel: document.getElementById("clicker-panel"),
   beerFlowBackdrop: document.getElementById("beer-flow-backdrop"),
+  goldenKegLayer: document.getElementById("golden-keg-layer"),
+  celebration1989: document.getElementById("celebration-1989"),
+  celebration1989Sub: document.getElementById("celebration-1989-sub"),
+  confettiLayer: document.getElementById("confetti-layer"),
   beerCounterLine: document.querySelector(".beer-counter-line"),
   beerCount: document.getElementById("beer-count"),
   bpsCount: document.getElementById("bps-count"),
@@ -44,6 +59,9 @@ const els = {
   comboLabel: document.getElementById("combo-label"),
   feverTrack: document.querySelector(".fever-track"),
   feverFill: document.getElementById("fever-fill"),
+  carnivalLabel: document.getElementById("carnival-label"),
+  carnivalTimer: document.getElementById("carnival-timer"),
+  carnivalFill: document.getElementById("carnival-fill"),
   beerStage: document.getElementById("beer-stage"),
   beerSunburst: document.querySelector(".beer-sunburst"),
   orbitLeden: document.getElementById("orbit-leden"),
@@ -61,10 +79,14 @@ const els = {
   dispuutshuisVisual: document.getElementById("dispuutshuis-visual"),
   soosMeta: document.getElementById("soos-meta"),
   soosVisual: document.getElementById("soos-visual"),
+  peppersMeta: document.getElementById("peppers-meta"),
+  peppersVisual: document.getElementById("peppers-visual"),
   stratumMeta: document.getElementById("stratum-meta"),
   stratumVisual: document.getElementById("stratum-visual"),
   bierfabriekMeta: document.getElementById("bierfabriek-meta"),
   bierfabriekVisual: document.getElementById("bierfabriek-visual"),
+  brandsMeta: document.getElementById("brands-meta"),
+  brandsVisual: document.getElementById("brands-visual"),
   shopUpgradesLeft: document.getElementById("shop-upgrades-left"),
   upgradesList: document.getElementById("upgrades-list"),
   generatorsList: document.getElementById("generators-list"),
@@ -85,6 +107,45 @@ let buyQuantity = 1;
 let lidPulseAccum = 0;
 let orbitAngleOffset = 0;
 
+// Dopamine combo, Tap-Koorts, Lid-met-zweep & Vallend Gouden Fustje state
+let feverCharge = 0; // 0..100
+let feverRemainingSec = 0; // >0 betekent 2x klikkracht actief
+let clickCombo = 0;
+let lastClickMs = 0;
+let toastTimer = null;
+let celebrationTimer = null;
+let whipCooldownSec = 10;
+let whipBoostSec = 0;
+let lastWhipActive = false;
+let nextGoldenKegSec = 28 + Math.random() * 18;
+
+function isFeverActive() {
+  return feverRemainingSec > 0;
+}
+
+function isCarnivalActive() {
+  return (state.carnivalRemainingSec ?? 0) > 0;
+}
+
+function isWhipActive() {
+  return Boolean(state.upgrades?.groupie_whip) && whipBoostSec > 0;
+}
+
+function getEffectiveClickPower() {
+  const base = getClickPower(state);
+  const comboMult = getComboMultiplier(clickCombo);
+  const feverMult = isFeverActive() ? 2 : 1;
+  const carnivalMult = isCarnivalActive() ? 3 : 1;
+  return Math.round(base * comboMult * feverMult * carnivalMult);
+}
+
+function getCurrentTotalBps() {
+  return getTotalBps(state, {
+    whipActive: isWhipActive(),
+    carnivalActive: isCarnivalActive()
+  });
+}
+
 function syncGlassVisual(force = false) {
   const tier = getGlassTier(state);
   if (!force && tier === lastGlassTier) return;
@@ -98,22 +159,6 @@ function syncGlassVisual(force = false) {
   );
 }
 
-// Dopamine combo & Tap-Koorts state
-let feverCharge = 0; // 0..100
-let feverRemainingSec = 0; // >0 betekent 2x klikkracht actief
-let clickCombo = 0;
-let lastClickMs = 0;
-let toastTimer = null;
-
-function isFeverActive() {
-  return feverRemainingSec > 0;
-}
-
-function getEffectiveClickPower() {
-  const base = getClickPower(state);
-  return isFeverActive() ? base * 2 : base;
-}
-
 function showMilestoneToast(text) {
   if (!els.milestoneToast) return;
   els.milestoneToast.textContent = text;
@@ -121,23 +166,21 @@ function showMilestoneToast(text) {
   if (toastTimer) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
     els.milestoneToast.hidden = true;
-  }, 3200);
+  }, 3400);
 }
 
-function formatDurationNl(seconds) {
-  const s = Math.max(1, Math.floor(seconds));
-  if (s < 60) return `${s} seconden`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m} ${m === 1 ? "minuut" : "minuten"}`;
-  const h = Math.floor(m / 60);
-  const remM = m % 60;
-  return remM > 0 ? `${h} uur en ${remM} min` : `${h} uur`;
+function formatClockMmSs(seconds) {
+  const s = Math.max(0, Math.ceil(seconds));
+  const min = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(min).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
 }
 
 function getGroupieTierLabel(tier) {
-  if (tier === "robot") return "Robot Groupie";
+  if (tier === "whip") return isWhipActive() ? "Zweep-sprint! (2x)" : "Bierblad + Zweep";
+  if (tier === "tray") return "Zwart-Rood Bierblad";
   if (tier === "shoes") return "Hardloopschoenen";
-  return "Standaard";
+  return "Losse pilsjes";
 }
 
 function getLidThirstLabel(level) {
@@ -145,6 +188,44 @@ function getLidThirstLabel(level) {
   if (level === 2) return "Dorstiger II";
   if (level === 1) return "Dorstiger I";
   return "Normale dorst";
+}
+
+function trigger1989Celebration(milestoneValue) {
+  if (!els.celebration1989 || !els.confettiLayer) return;
+  els.celebration1989Sub.textContent = `${formatBeers(milestoneValue)} biertjes bereikt · Feest bij Astarte!`;
+
+  const palette = ["#ff4733", "#ffda63", "#fff7e6", "#d92b24", "#ff9f1c", "#45c4f0", "#76e06b"];
+  els.confettiLayer.innerHTML = "";
+  for (let i = 0; i < 42; i += 1) {
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    piece.style.left = `${(Math.random() * 96 + 2).toFixed(1)}%`;
+    piece.style.backgroundColor = palette[i % palette.length];
+    piece.style.setProperty("--drift", `${((Math.random() - 0.5) * 140).toFixed(0)}px`);
+    piece.style.setProperty("--rot", `${((Math.random() - 0.5) * 720).toFixed(0)}deg`);
+    piece.style.animationDelay = `${(Math.random() * 0.45).toFixed(2)}s`;
+    piece.style.animationDuration = `${(2.3 + Math.random() * 1.1).toFixed(2)}s`;
+    els.confettiLayer.appendChild(piece);
+  }
+
+  els.celebration1989.hidden = false;
+  clickerSound.playCelebrate1989();
+  showMilestoneToast(`'VO 1989! (${formatBeers(milestoneValue)} biertjes!)`);
+
+  if (celebrationTimer) window.clearTimeout(celebrationTimer);
+  celebrationTimer = window.setTimeout(() => {
+    els.celebration1989.hidden = true;
+    els.confettiLayer.innerHTML = "";
+  }, 3600);
+}
+
+function check89Milestones() {
+  const nextPower = computeHighest89Power(state.totalBeers);
+  if (nextPower > (state.highest89Power ?? -1)) {
+    state.highest89Power = nextPower;
+    const milestoneValue = 89 * Math.pow(10, nextPower);
+    trigger1989Celebration(milestoneValue);
+  }
 }
 
 function spawnClickJuice(amount, clientX = null, clientY = null) {
@@ -157,7 +238,6 @@ function spawnClickJuice(amount, clientX = null, clientY = null) {
     y = Math.min(Math.max(28, clientY - rect.top), rect.height - 28);
   }
 
-  // 1. Expanding click ring
   const ring = document.createElement("span");
   ring.className = "click-ring";
   ring.style.left = `${x}px`;
@@ -165,8 +245,7 @@ function spawnClickJuice(amount, clientX = null, clientY = null) {
   els.floatLayer.appendChild(ring);
   window.setTimeout(() => ring.remove(), 500);
 
-  // 2. Splash droplets
-  const dropletCount = isFeverActive() ? 8 : 5;
+  const dropletCount = isFeverActive() || isCarnivalActive() ? 8 : 5;
   for (let i = 0; i < dropletCount; i += 1) {
     const drop = document.createElement("span");
     drop.className = i % 3 === 0 ? "beer-droplet is-foam" : "beer-droplet";
@@ -180,9 +259,8 @@ function spawnClickJuice(amount, clientX = null, clientY = null) {
     window.setTimeout(() => drop.remove(), 580);
   }
 
-  // 3. Floating +X text
   const pop = document.createElement("span");
-  pop.className = isFeverActive() ? "float-pop is-fever" : "float-pop";
+  pop.className = isFeverActive() || isCarnivalActive() ? "float-pop is-fever" : "float-pop";
   pop.textContent = `+${formatBeers(amount, amount < 10)}`;
   pop.style.left = `${x}px`;
   pop.style.top = `${y - 8}px`;
@@ -204,7 +282,7 @@ function updateFeverUi() {
   els.feverFill.style.width = `${pct.toFixed(1)}%`;
   els.feverTrack?.setAttribute("aria-valuenow", String(Math.round(pct)));
 
-  const swell = active ? 22 : Math.round(feverCharge * 0.16);
+  const swell = active || isCarnivalActive() ? 22 : Math.round(feverCharge * 0.16);
   els.beerFlowBackdrop.style.setProperty("--beer-swell", `${swell}%`);
 
   if (active) {
@@ -215,7 +293,80 @@ function updateFeverUi() {
     els.feverLabel.textContent = "Tap-Koorts · Klik snel door voor 2x";
   }
 
-  els.comboLabel.textContent = clickCombo > 1 ? `Reeks x${clickCombo}` : "Reeks x0";
+  const comboMult = getComboMultiplier(clickCombo);
+  if (comboMult > 1) {
+    els.comboLabel.textContent = `Reeks x${clickCombo} · ${String(comboMult).replace(".", ",")}x klik`;
+    els.comboLabel.classList.add("has-bonus");
+  } else {
+    els.comboLabel.textContent = clickCombo > 1 ? `Reeks x${clickCombo}` : "Reeks x0";
+    els.comboLabel.classList.remove("has-bonus");
+  }
+}
+
+function updateCarnivalUi() {
+  const active = isCarnivalActive();
+  document.body.classList.toggle("is-carnival", active);
+  if (!els.carnivalLabel || !els.carnivalTimer || !els.carnivalFill) return;
+
+  if (active) {
+    const pct = Math.min(100, ((state.carnivalRemainingSec ?? 0) / CARNIVAL_DURATION_SEC) * 100);
+    els.carnivalLabel.textContent = "CARNAVALS-BOOST! 3x ALLES";
+    els.carnivalTimer.textContent = `${Math.ceil(state.carnivalRemainingSec)}s`;
+    els.carnivalFill.style.width = `${pct.toFixed(1)}%`;
+  } else {
+    const remaining = Math.max(0, CARNIVAL_INTERVAL_SEC - (state.carnivalElapsedSec ?? 0));
+    const pct = Math.min(100, ((state.carnivalElapsedSec ?? 0) / CARNIVAL_INTERVAL_SEC) * 100);
+    els.carnivalLabel.textContent = "Volgende Carnaval 3x Boost";
+    els.carnivalTimer.textContent = formatClockMmSs(remaining);
+    els.carnivalFill.style.width = `${pct.toFixed(1)}%`;
+  }
+}
+
+function spawnGoldenKeg() {
+  if (!els.goldenKegLayer) return;
+  if (els.goldenKegLayer.childElementCount >= 2) return;
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "golden-keg-btn";
+  btn.setAttribute("aria-label", "Grijp het vallend gouden fustje voor bonusbier!");
+  btn.style.left = `${(14 + Math.random() * 70).toFixed(1)}%`;
+  btn.innerHTML = renderGoldenKegSvg();
+
+  let collected = false;
+  const collect = (e) => {
+    if (collected) return;
+    collected = true;
+    e.stopPropagation();
+
+    const bps = getCurrentTotalBps();
+    const clickPwr = getEffectiveClickPower();
+    const bonus = Math.max(89, Math.round(bps * 25 + clickPwr * 45));
+    state.beers += bonus;
+    state.totalBeers += bonus;
+    state.goldenKegsClicked = (state.goldenKegsClicked ?? 0) + 1;
+
+    if (!isFeverActive()) {
+      feverRemainingSec = 8;
+      feverCharge = 0;
+    }
+
+    clickerSound.playGoldenKeg();
+    spawnClickJuice(bonus, e.clientX || null, e.clientY || null);
+    showMilestoneToast(`Gouden Fustje gepakt! +${formatBeers(bonus)} biertjes & Tap-Koorts!`);
+    check89Milestones();
+    btn.remove();
+    renderCounters();
+    renderShopStructure(false);
+  };
+
+  btn.addEventListener("pointerdown", collect);
+  btn.addEventListener("click", collect);
+  els.goldenKegLayer.appendChild(btn);
+
+  window.setTimeout(() => {
+    if (!collected) btn.remove();
+  }, 7600);
 }
 
 function performManualClick(clientX = null, clientY = null) {
@@ -242,8 +393,9 @@ function performManualClick(clientX = null, clientY = null) {
   state.totalBeers += power;
   state.totalClicks += 1;
 
-  clickerSound.playBeerClick(clickCombo, isFeverActive());
+  clickerSound.playBeerClick(clickCombo, isFeverActive() || isCarnivalActive());
   spawnClickJuice(power, clientX, clientY);
+  check89Milestones();
 
   els.beerBtn.classList.add("is-pressed");
   els.beerSunburst?.classList.add("is-pulsing");
@@ -260,6 +412,14 @@ function performManualClick(clientX = null, clientY = null) {
 }
 
 function buyGenerator(generatorId) {
+  const gen = GENERATORS.find((item) => item.id === generatorId);
+  if (!gen) return;
+  if (!isGeneratorUnlocked(state, gen)) {
+    clickerSound.playError();
+    showMilestoneToast(gen.requiresLabel || "Nog vergrendeld!");
+    return;
+  }
+
   const owned = state.counts[generatorId] ?? 0;
   const cost = getGeneratorBulkCost(generatorId, owned, buyQuantity);
   if (state.beers < cost) {
@@ -272,11 +432,9 @@ function buyGenerator(generatorId) {
   clickerSound.playBuyUnit();
 
   if (owned === 0) {
-    const gen = GENERATORS.find((item) => item.id === generatorId);
-    if (gen) showMilestoneToast(`Eerste ${gen.name} in de zaal!`);
+    showMilestoneToast(`Eerste ${gen.name} in de zaal!`);
   } else if (buyQuantity >= 10) {
-    const gen = GENERATORS.find((item) => item.id === generatorId);
-    if (gen) showMilestoneToast(`+${buyQuantity} ${gen.name} gekocht!`);
+    showMilestoneToast(`+${buyQuantity} ${gen.name} gekocht!`);
   }
 
   persistState(state);
@@ -293,7 +451,15 @@ function buyUpgrade(upgradeId) {
 
   state.beers -= upgrade.cost;
   state.upgrades[upgradeId] = true;
-  clickerSound.playUpgrade(upgradeId === "groupie_robot" || upgradeId === "tap_3" || upgradeId === "glass_prio");
+  if (upgradeId === "groupie_whip") {
+    whipCooldownSec = 6; // Eerste zweep-motivatie snel na aankoop laten zien
+  }
+  clickerSound.playUpgrade(
+    upgradeId === "groupie_tray" ||
+    upgradeId === "groupie_whip" ||
+    upgradeId === "tap_3" ||
+    upgradeId === "glass_prio"
+  );
   showMilestoneToast(
     upgradeId === "glass_prio"
       ? "Prio-glas ontgrendeld! Je klikt nu met 2x kracht!"
@@ -311,7 +477,7 @@ function updateSoundUi() {
 }
 
 function renderCounters() {
-  const bps = getTotalBps(state);
+  const bps = getCurrentTotalBps();
   const cpc = getEffectiveClickPower();
   els.beerCount.textContent = formatBeers(state.beers);
   els.bpsCount.textContent = formatBeers(bps, bps < 100);
@@ -329,7 +495,7 @@ function renderOrbitLeden(deltaSec) {
     return;
   }
 
-  const speed = 0.28 + thirst * 0.24 + (isFeverActive() ? 0.35 : 0);
+  const speed = 0.28 + thirst * 0.24 + (isFeverActive() ? 0.35 : 0) + (isCarnivalActive() ? 0.25 : 0);
   orbitAngleOffset = (orbitAngleOffset + deltaSec * speed) % (Math.PI * 2);
 
   if (Number(els.orbitLeden.dataset.renderedCount) !== visibleCount || Number(els.orbitLeden.dataset.renderedThirst) !== thirst) {
@@ -370,11 +536,14 @@ function renderDiorama(force = false) {
   const tapCountOwned = state.counts.bouwvalTap ?? 0;
   const dispuutshuisCount = state.counts.dispuutshuis ?? 0;
   const soosCount = state.counts.soos ?? 0;
+  const peppersCount = state.counts.peppers ?? 0;
   const stratumCount = state.counts.stratum ?? 0;
   const bierfabriekCount = state.counts.bierfabriek ?? 0;
+  const brandsTotal = (state.counts.grolsch ?? 0) + (state.counts.hertogJan ?? 0) + (state.counts.laChouffe ?? 0);
   const groupieTier = getGroupieTier(state);
   const lidThirst = getLidThirstLevel(state);
   const tapStage = getBouwvalTapCount(state);
+  const whipActive = isWhipActive();
 
   const key = [
     groupieCount,
@@ -382,28 +551,47 @@ function renderDiorama(force = false) {
     tapCountOwned,
     dispuutshuisCount,
     soosCount,
+    peppersCount,
     stratumCount,
     bierfabriekCount,
+    state.counts.grolsch ?? 0,
+    state.counts.hertogJan ?? 0,
+    state.counts.laChouffe ?? 0,
     groupieTier,
     lidThirst,
-    tapStage
+    tapStage,
+    whipActive ? 1 : 0
   ].join("|");
   if (!force && key === lastDioramaKey) return;
   lastDioramaKey = key;
 
-  const totalUnits = groupieCount + lidCount + tapCountOwned + dispuutshuisCount + soosCount + stratumCount + bierfabriekCount;
+  const totalUnits =
+    groupieCount +
+    lidCount +
+    tapCountOwned +
+    dispuutshuisCount +
+    soosCount +
+    peppersCount +
+    stratumCount +
+    bierfabriekCount +
+    brandsTotal;
   els.barStatusNote.textContent = totalUnits === 0 ? "Lege bar" : `${totalUnits} actief in de zaal`;
 
-  // 1. Lopende Groupies
+  // 1. Lopende Groupies (+ optioneel Lid met Zweep!)
   els.groupieMeta.textContent = `${groupieCount} actief · ${getGroupieTierLabel(groupieTier)}`;
+  els.groupieLane.classList.toggle("is-whipped", whipActive);
   if (groupieCount === 0) {
-    els.groupieLane.innerHTML = `<p class="lane-empty">Koop een Lopende Groupie om rondjes te lopen met het hartjesblad.</p>`;
+    els.groupieLane.innerHTML = `<p class="lane-empty">Koop een Lopende Groupie om rondjes te lopen.</p>`;
   } else {
-    const shown = Math.min(7, groupieCount);
-    els.groupieLane.innerHTML = Array.from({ length: shown }, (_, i) => {
-      const delay = (i * 0.28).toFixed(2);
+    const shown = Math.min(6, groupieCount);
+    const walkers = Array.from({ length: shown }, (_, i) => {
+      const delay = (i * 0.24).toFixed(2);
       return `<div class="groupie-walker tier-${groupieTier}" style="animation-delay:-${delay}s">${renderGroupieSpriteSvg(groupieTier, i)}</div>`;
     }).join("");
+    const whipMarkup = whipActive
+      ? `<div class="whip-lid-badge" title="Lid met Zweep motiveert de Groupies!">${renderWhipLidSvg()}</div>`
+      : "";
+    els.groupieLane.innerHTML = `${walkers}${whipMarkup}`;
   }
 
   // 2. Dorstige Leden
@@ -418,63 +606,83 @@ function renderDiorama(force = false) {
     }).join("");
   }
 
-  // 3. Bouwval Tap (1, 2 of 3 taps)
+  // 3. Bouwval Tap
   els.tapMeta.textContent = `${tapCountOwned} geplaatst · ${tapStage} ${tapStage === 1 ? "tap" : "taps"} per zuil`;
   els.bouwvalVisual.classList.toggle("is-unowned", tapCountOwned === 0);
   els.bouwvalVisual.innerHTML = `
     ${renderBouwvalTapSvg(tapStage, tapCountOwned > 0)}
     <p class="tap-caption">${
       tapCountOwned === 0
-        ? "Nog geen Bouwval Tap gekocht — plaats de zwart-rode tap vanaf 650 biertjes"
+        ? "Nog geen Bouwval Tap gekocht — plaats de zwart-rode tap vanaf 1.450 biertjes"
         : `Zwart-rode Bouwval Tap stroomt voluit met ${tapStage} ${tapStage === 1 ? "kraan" : "kranen"}`
     }</p>
   `;
 
-  // 4. Dispuutshuis vol met bierhalende foeten
+  // 4. Dispuutshuis
   els.dispuutshuisMeta.textContent = `${dispuutshuisCount} actief`;
   els.dispuutshuisVisual.classList.toggle("is-unowned", dispuutshuisCount === 0);
   els.dispuutshuisVisual.innerHTML = `
     ${renderDispuutshuisSvg()}
     <p class="tap-caption">${
-      dispuutshuisCount === 0
-        ? "Vanaf 4.200 biertjes"
-        : "Foeten slepen kratten pils!"
+      dispuutshuisCount === 0 ? "Vanaf 10.500 biertjes" : "Foeten slepen kratten pils!"
     }</p>
   `;
 
-  // 5. De Soos (het witte cartoon gebouw vol tappers)
+  // 5. De Soos
   els.soosMeta.textContent = `${soosCount} actief`;
   els.soosVisual.classList.toggle("is-unowned", soosCount === 0);
   els.soosVisual.innerHTML = `
     ${renderSoosCartoonSvg(soosCount > 0)}
     <p class="tap-caption">${
-      soosCount === 0
-        ? "Vanaf 26.000 biertjes"
-        : "Witte Soos vol tappers!"
+      soosCount === 0 ? "Vanaf 68.000 biertjes" : "Witte Soos vol tappers!"
     }</p>
   `;
 
-  // 6. Heel Stratum
+  // 6. Café Sgt. Peppers
+  els.peppersMeta.textContent = `${peppersCount} actief`;
+  els.peppersVisual.classList.toggle("is-unowned", peppersCount === 0);
+  els.peppersVisual.innerHTML = `
+    ${renderPeppersCartoonSvg(peppersCount > 0)}
+    <p class="tap-caption">${
+      peppersCount === 0 ? "Stratumseind 49 · Nodig voor Stratum" : "EIN-DHO-VEN kroeg draait op volle toeren!"
+    }</p>
+  `;
+
+  // 7. Heel Stratum
   els.stratumMeta.textContent = `${stratumCount} actief`;
   els.stratumVisual.classList.toggle("is-unowned", stratumCount === 0);
   els.stratumVisual.innerHTML = `
     ${renderStratumSvg()}
     <p class="tap-caption">${
       stratumCount === 0
-        ? "Vanaf 165.000 biertjes"
+        ? peppersCount === 0
+          ? "Koop eerst Café Sgt. Peppers"
+          : "Vanaf 2,40 mln biertjes"
         : "Heel Stratum tapt Astarte!"
     }</p>
   `;
 
-  // 7. De Bierfabriek
+  // 8. De Bierfabriek
   els.bierfabriekMeta.textContent = `${bierfabriekCount} actief`;
   els.bierfabriekVisual.classList.toggle("is-unowned", bierfabriekCount === 0);
   els.bierfabriekVisual.innerHTML = `
     ${renderBierfabriekSvg()}
     <p class="tap-caption">${
-      bierfabriekCount === 0
-        ? "Vanaf 1,10 mln biertjes"
-        : "Fabriek brouwt voluit!"
+      bierfabriekCount === 0 ? "Vanaf 16,50 mln biertjes" : "Fabriek brouwt voluit!"
+    }</p>
+  `;
+
+  // 9. Biermerken (Grolsch, Hertog Jan, La Chouffe)
+  els.brandsMeta.textContent = `${brandsTotal} actief`;
+  els.brandsVisual.classList.toggle("is-unowned", brandsTotal === 0);
+  els.brandsVisual.innerHTML = `
+    ${renderBeerBrandsSvg(state)}
+    <p class="tap-caption">${
+      brandsTotal === 0
+        ? bierfabriekCount === 0
+          ? "Speelt vrij na De Bierfabriek"
+          : "Tijd voor je eigen biermerken!"
+        : "Grolsch, Hertog Jan & La Chouffe stromen!"
     }</p>
   `;
 }
@@ -482,21 +690,18 @@ function renderDiorama(force = false) {
 function renderShopStructure(force = false) {
   const unlockedUpgrades = UPGRADES.filter((up) => !state.upgrades[up.id] && up.isUnlocked(state));
   const boughtCount = Object.keys(state.upgrades).filter((k) => state.upgrades[k]).length;
+  const countsSig = GENERATORS.map((g) => state.counts[g.id] ?? 0).join(",");
   const shopKey = [
     unlockedUpgrades.map((u) => u.id).join(","),
     boughtCount,
     buyQuantity,
-    state.counts.groupie,
-    state.counts.lid,
-    state.counts.bouwvalTap,
-    state.counts.dispuutshuis,
-    state.counts.soos,
-    state.counts.stratum,
-    state.counts.bierfabriek,
+    countsSig,
     getGroupieTier(state),
     getLidThirstLevel(state),
     getBouwvalTapCount(state),
-    getGlassTier(state)
+    getGlassTier(state),
+    isCarnivalActive() ? 1 : 0,
+    isWhipActive() ? 1 : 0
   ].join("|");
 
   if (!force && shopKey === lastShopStateKey) {
@@ -511,7 +716,7 @@ function renderShopStructure(force = false) {
     const remaining = UPGRADES.length - boughtCount;
     els.upgradesList.innerHTML = `<p class="shop-empty">${
       remaining === 0
-        ? "Alle beschikbare upgrades voor Glas, Groupies, Leden en de Bouwval Tap zijn gehaald."
+        ? "Alle upgrades voor Glas, Groupies, Leden, Kroegen en Biermerken zijn gehaald!"
         : "Klik en breid je zaal verder uit om de volgende upgrade vrij te spelen."
     }</p>`;
   } else {
@@ -535,20 +740,29 @@ function renderShopStructure(force = false) {
     });
   }
 
+  const carnivalActive = isCarnivalActive();
+  const whipActive = isWhipActive();
+
   els.generatorsList.innerHTML = GENERATORS.map((gen) => {
     const owned = state.counts[gen.id] ?? 0;
+    const unlocked = isGeneratorUnlocked(state, gen);
     const cost = getGeneratorBulkCost(gen.id, owned, buyQuantity);
-    const totalUnitBps = getGeneratorBps(state, gen.id);
-    const eachBps = owned > 0 ? totalUnitBps / owned : gen.baseBps;
+    const totalUnitBps = getGeneratorBps(state, gen.id, { whipActive, carnivalActive });
+    const eachBps = owned > 0
+      ? totalUnitBps / owned
+      : gen.baseBps * (carnivalActive ? 3 : 1);
 
     return `
-      <button type="button" class="shop-item generator-item" data-generator-id="${gen.id}">
+      <button type="button" class="shop-item generator-item ${unlocked ? "" : "is-locked"}" data-generator-id="${gen.id}">
         <span class="shop-icon">${renderUnitIconSvg(gen.id, state)}</span>
         <span class="shop-info">
           <span class="shop-name">${gen.name}</span>
-          <span class="shop-desc">${gen.description}</span>
+          <span class="shop-desc">${unlocked ? gen.description : (gen.requiresLabel || gen.description)}</span>
           <span class="shop-stats tabular">
-            ${formatBeers(eachBps, eachBps < 100)} / sec elk${owned > 0 ? ` · ${formatBeers(totalUnitBps, totalUnitBps < 100)} / sec totaal` : ""}
+            ${unlocked
+              ? `${formatBeers(eachBps, eachBps < 100)} / sec elk${owned > 0 ? ` · ${formatBeers(totalUnitBps, totalUnitBps < 100)} / sec totaal` : ""}`
+              : "Vergrendeld"
+            }
           </span>
         </span>
         <span class="shop-right">
@@ -579,12 +793,14 @@ function updateAffordability() {
 
   els.generatorsList.querySelectorAll("[data-generator-id]").forEach((btn) => {
     const id = btn.dataset.generatorId;
+    const unlocked = isGeneratorUnlocked(state, id);
     const cost = getGeneratorBulkCost(id, state.counts[id] ?? 0, buyQuantity);
-    const canBuy = state.beers >= cost;
-    const progress = Math.min(100, (state.beers / cost) * 100);
+    const canBuy = unlocked && state.beers >= cost;
+    const progress = unlocked ? Math.min(100, (state.beers / cost) * 100) : 0;
     btn.style.setProperty("--buy-progress", `${progress.toFixed(1)}%`);
     btn.disabled = !canBuy;
     btn.classList.toggle("is-affordable", canBuy);
+    btn.classList.toggle("is-locked", !unlocked);
   });
 }
 
@@ -594,6 +810,7 @@ function syncAll(force = false) {
   renderDiorama(force);
   renderShopStructure(force);
   updateFeverUi();
+  updateCarnivalUi();
 }
 
 function tick(now) {
@@ -611,16 +828,67 @@ function tick(now) {
     clickCombo = 0;
   }
 
-  const bps = getTotalBps(state);
+  // 5-minuten Carnavals-boost (30s 3x op ALLES)
+  if ((state.carnivalRemainingSec ?? 0) > 0) {
+    state.carnivalRemainingSec = Math.max(0, state.carnivalRemainingSec - deltaSec);
+    if (state.carnivalRemainingSec === 0) {
+      showMilestoneToast("Carnaval voorbij! Volgende feest over 5 minuten.");
+      renderShopStructure(true);
+    }
+  } else {
+    state.carnivalElapsedSec = (state.carnivalElapsedSec ?? 0) + deltaSec;
+    if (state.carnivalElapsedSec >= CARNIVAL_INTERVAL_SEC) {
+      state.carnivalElapsedSec = 0;
+      state.carnivalRemainingSec = CARNIVAL_DURATION_SEC;
+      clickerSound.playCarnivalStart();
+      showMilestoneToast("CARNAVAL IN DE BAR! 30 seconden lang 3x inkomsten op ALLES!");
+      renderShopStructure(true);
+    }
+  }
+
+  // Lid met Zweep periodieke motivatie voor Groupies
+  if (state.upgrades?.groupie_whip && (state.counts?.groupie ?? 0) > 0) {
+    if (whipBoostSec > 0) {
+      whipBoostSec = Math.max(0, whipBoostSec - deltaSec);
+    } else {
+      whipCooldownSec -= deltaSec;
+      if (whipCooldownSec <= 0) {
+        whipBoostSec = WHIP_DURATION_SEC;
+        whipCooldownSec = WHIP_INTERVAL_SEC;
+        clickerSound.playWhip();
+        showMilestoneToast("Lid met zweep motiveert de Groupies! (2x Groupie-tempo)");
+      }
+    }
+  } else {
+    whipBoostSec = 0;
+  }
+
+  const whipActiveNow = isWhipActive();
+  if (whipActiveNow !== lastWhipActive) {
+    lastWhipActive = whipActiveNow;
+    renderDiorama(true);
+    renderShopStructure(true);
+  }
+
+  // Vallend Gouden Fustje spawner
+  nextGoldenKegSec -= deltaSec;
+  if (nextGoldenKegSec <= 0) {
+    nextGoldenKegSec = 32 + Math.random() * 20;
+    spawnGoldenKeg();
+  }
+
+  const bps = getCurrentTotalBps();
   if (bps > 0 && deltaSec > 0) {
     const gained = bps * deltaSec;
     state.beers += gained;
     state.totalBeers += gained;
+    check89Milestones();
   }
 
   renderCounters();
   renderOrbitLeden(deltaSec);
   updateFeverUi();
+  updateCarnivalUi();
   renderShopStructure(false);
 
   const wallNow = Date.now();
@@ -700,6 +968,11 @@ function init() {
     feverCharge = 0;
     feverRemainingSec = 0;
     clickCombo = 0;
+    whipBoostSec = 0;
+    whipCooldownSec = WHIP_INTERVAL_SEC;
+    nextGoldenKegSec = 28 + Math.random() * 18;
+    els.goldenKegLayer.innerHTML = "";
+    els.celebration1989.hidden = true;
     els.resetModal.hidden = true;
     clickerSound.playBuyUnit();
     syncAll(true);

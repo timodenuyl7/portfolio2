@@ -7,12 +7,15 @@ export class Character {
     this.hair = options.hair ?? 0x33231e;
     this.skin = options.skin ?? 0xe5ae83;
     this.seed = options.seed ?? 0;
+    this.shoeLevel = options.shoeLevel ?? 0;
     this.container = scene.add.container(0, 0);
     this.art = scene.add.graphics();
     this.container.add(this.art);
     this.direction = "front";
     this.cheering = false;
     this.cheersSide = null;
+    this.dancing = false;
+    this.dancePhase = 0;
     this.draw();
   }
 
@@ -29,24 +32,55 @@ export class Character {
     this.draw();
   }
 
+  setDancing(active, phase = 0) {
+    if (this.dancing === active && this.dancePhase === phase) return;
+    this.dancing = active;
+    this.dancePhase = phase;
+    this.draw();
+  }
+
   draw() {
     const g = this.art;
     g.clear();
     g.fillStyle(0x101b16, 0.28);
     g.fillEllipse(0, -2, 36, 12);
-    g.fillStyle(0x272b27);
-    g.fillRoundedRect(-10, -13, 8, 15, 3);
-    g.fillRoundedRect(2, -13, 8, 15, 3);
-    const raiseLeft = this.cheering && this.cheersSide === "right";
-    const raiseRight = this.cheering && this.cheersSide !== "right";
+    if (this.outfit === "groupie" && this.shoeLevel > 0) {
+      g.fillStyle(0x272b27);
+      g.fillRoundedRect(-10, -13, 8, 9, 3);
+      g.fillRoundedRect(2, -13, 8, 9, 3);
+      this.drawRunningShoes(g);
+    } else {
+      g.fillStyle(0x272b27);
+      g.fillRoundedRect(-10, -13, 8, 15, 3);
+      g.fillRoundedRect(2, -13, 8, 15, 3);
+    }
+    const danceLeft = this.dancing && this.dancePhase % 2 === 0;
+    const danceRight = this.dancing && this.dancePhase % 2 === 1;
+    const raiseLeft = (this.cheering && this.cheersSide === "right") || danceLeft;
+    const raiseRight = (this.cheering && this.cheersSide !== "right") || danceRight;
     if (this.outfit === "groupie") {
       g.fillStyle(0x111312);
       g.fillRoundedRect(-15, -43, 30, 34, 7);
-      g.fillRoundedRect(-21, -37, 7, 18, 3);
-      g.fillRoundedRect(14, -37, 7, 18, 3);
-      g.fillStyle(this.skin);
-      g.fillCircle(-17.5, -18, 3);
-      g.fillCircle(17.5, -18, 3);
+      if (raiseLeft) {
+        g.fillPoints([{ x: -14, y: -35 }, { x: -20, y: -32 }, { x: -27, y: -47 }, { x: -21, y: -50 }], true);
+        g.fillStyle(this.skin);
+        g.fillCircle(-24, -49, 3.2);
+        g.fillStyle(0x111312);
+      } else {
+        g.fillRoundedRect(-21, -37, 7, 18, 3);
+        g.fillStyle(this.skin);
+        g.fillCircle(-17.5, -18, 3);
+        g.fillStyle(0x111312);
+      }
+      if (raiseRight) {
+        g.fillPoints([{ x: 14, y: -35 }, { x: 20, y: -32 }, { x: 27, y: -47 }, { x: 21, y: -50 }], true);
+        g.fillStyle(this.skin);
+        g.fillCircle(24, -49, 3.2);
+      } else {
+        g.fillRoundedRect(14, -37, 7, 18, 3);
+        g.fillStyle(this.skin);
+        g.fillCircle(17.5, -18, 3);
+      }
       if (this.direction === "back") {
         g.fillStyle(0xd90000, 1);
         g.fillPoints([
@@ -127,6 +161,44 @@ export class Character {
         g.lineBetween(-2 + faceOffset, -44, 2 + faceOffset, -44);
       }
     }
+  }
+
+  drawRunningShoes(g) {
+    const dir = this.direction;
+    const isSideLeft = dir === "left";
+    const isSideRight = dir === "right";
+    const leftX = isSideLeft ? -13 : isSideRight ? -9 : -11.5;
+    const rightX = isSideLeft ? 0 : isSideRight ? 4 : 1.5;
+    const width = isSideLeft || isSideRight ? 11.5 : 10;
+    const accentGold = this.shoeLevel >= 2 ? 0xffdf7a : 0xf4c655;
+
+    [leftX, rightX].forEach((sx, idx) => {
+      // Sneaker body (crimson/red sporty upper)
+      g.fillStyle(0xd92b24, 1);
+      g.fillRoundedRect(sx, -5.5, width, 6.2, 2.5);
+      // White running sole
+      g.fillStyle(0xf9f3e6, 1);
+      g.fillRoundedRect(sx - 0.5, -1, width + 1, 2.6, 1.2);
+      // Laces / speed stripe
+      g.fillStyle(accentGold, 1);
+      if (isSideLeft) {
+        g.fillRoundedRect(sx + 1, -4.4, 3.2, 1.5, 0.7);
+        g.fillRect(sx + 5, -3.5, 4.5, 1.4);
+      } else if (isSideRight) {
+        g.fillRoundedRect(sx + width - 4.2, -4.4, 3.2, 1.5, 0.7);
+        g.fillRect(sx + 1.8, -3.5, 4.5, 1.4);
+      } else {
+        g.fillRect(sx + 2.2, -4.6, width - 4.4, 1.5);
+        g.fillStyle(0xfff7df, 0.95);
+        g.fillRect(sx + 2.8, -2.7, width - 5.6, 1);
+      }
+      // Level 3 speed wing accent on heel
+      if (this.shoeLevel >= 3) {
+        g.fillStyle(0xf4c655, 1);
+        const wingX = isSideLeft ? sx + width : isSideRight ? sx - 2 : (idx === 0 ? sx - 1.5 : sx + width);
+        g.fillTriangle(wingX, -5, wingX + (idx === 0 && !isSideRight ? -4 : 4), -7.5, wingX, -2);
+      }
+    });
   }
 
   drawStar(g, cx, cy, outer, inner, color) {

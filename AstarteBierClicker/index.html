@@ -6,11 +6,11 @@
   <title>Astarte Bier Clicker (Bier Klikker) — Het Goddelijke Dispuut Astarte</title>
   <meta
     name="description"
-    content="Astarte Bier Clicker (ook wel Astarte bier klikker): klik voor biertjes bij Het Goddelijke Dispuut Astarte in Eindhoven, stuur lopende Groupies op pad, laat dorstige Leden meeklikken en bouw de zwart-rode Bouwval Tap uit tot 3 taps."
+    content="Astarte Bier Clicker (ook wel Astarte bier klikker): klik voor biertjes bij Het Goddelijke Dispuut Astarte in Eindhoven, stuur lopende Groupies op pad, koop Café Sgt. Peppers, Heel Stratum en biermerken en pak de 3x Carnavals-boost."
   />
   <meta
     name="keywords"
-    content="Astarte Bier Clicker, Astarte bier klikker, astarte bier klikker, bier klikker, Het dispuut Astarte, Het Goddelijke Dispuut Astarte, Eindhoven dispuut, Groupies, Bouwval Tap, GroupieCooked"
+    content="Astarte Bier Clicker, Astarte bier klikker, astarte bier klikker, bier klikker, Het dispuut Astarte, Het Goddelijke Dispuut Astarte, Eindhoven dispuut, Groupies, Bouwval Tap, Café Sgt. Peppers, GroupieCooked"
   />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://timodenuyl.nl/AstarteBierClicker/" />
@@ -18,7 +18,7 @@
   <meta property="og:title" content="Astarte Bier Clicker — De Astarte Bier Klikker" />
   <meta
     property="og:description"
-    content="Speel Astarte Bier Clicker (Astarte bier klikker): tap pilsjes, zet lopende Groupies en dorstige Leden aan het werk en schaal de zwart-rode Bouwval Tap op naar 3 kranen."
+    content="Speel Astarte Bier Clicker (Astarte bier klikker): tap pilsjes, zet lopende Groupies met bierblad en dorstige Leden aan het werk, ontgrendel Café Sgt. Peppers en vier 'vo 1989."
   />
   <meta property="og:url" content="https://timodenuyl.nl/AstarteBierClicker/" />
   <meta property="og:locale" content="nl_NL" />
@@ -31,7 +31,7 @@
       "url": "https://timodenuyl.nl/AstarteBierClicker/",
       "inLanguage": "nl",
       "genre": "Clicker / Idle Game",
-      "description": "Klik voor biertjes bij Het Goddelijke Dispuut Astarte met lopende Groupies, dorstige Leden en de zwart-rode Bouwval Tap.",
+      "description": "Klik voor biertjes bij Het Goddelijke Dispuut Astarte met lopende Groupies, dorstige Leden, Café Sgt. Peppers, biermerken en de zwart-rode Bouwval Tap.",
       "publisher": {
         "@type": "Organization",
         "name": "Het Goddelijke Dispuut Astarte"
@@ -48,6 +48,16 @@
 </head>
 <body>
   <div class="app-backdrop" aria-hidden="true"></div>
+  <div class="carnival-bunting" aria-hidden="true"></div>
+
+  <div id="celebration-1989" class="celebration-1989" hidden aria-live="polite">
+    <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
+    <div class="celebration-banner">
+      <p class="celebration-kicker">Het Goddelijke Dispuut Astarte</p>
+      <p class="celebration-title">'vo 1989</p>
+      <p id="celebration-1989-sub" class="celebration-sub tabular">89 biertjes aangetikt!</p>
+    </div>
+  </div>
 
   <header class="topbar">
     <div class="topbar-brand">
@@ -67,9 +77,10 @@
 
   <main class="game-layout">
     <div class="arena-grid">
-      <!-- Kolom 1: Klikglas + Orbiting Dorstige Leden -->
+      <!-- Kolom 1: Klikglas + Orbiting Dorstige Leden + Vallend Gouden Fustje -->
       <section id="clicker-panel" class="panel clicker-panel" aria-label="Biertap gebied">
         <div id="beer-flow-backdrop" class="beer-flow-backdrop" aria-hidden="true"></div>
+        <div id="golden-keg-layer" class="golden-keg-layer" aria-live="off"></div>
 
         <div class="counter-block">
           <p class="eyebrow">Huidige Tapstand</p>
@@ -92,6 +103,16 @@
               <div id="fever-fill" class="fever-fill"></div>
             </div>
           </div>
+
+          <div id="carnival-bar" class="carnival-wrap" aria-live="polite">
+            <div class="carnival-head">
+              <span id="carnival-label" class="carnival-label">Carnaval 3x Boost</span>
+              <span id="carnival-timer" class="carnival-timer tabular">05:00</span>
+            </div>
+            <div class="carnival-track">
+              <div id="carnival-fill" class="carnival-fill"></div>
+            </div>
+          </div>
         </div>
 
         <div id="beer-stage" class="beer-stage">
@@ -109,7 +130,7 @@
         <p id="milestone-toast" class="milestone-toast" aria-live="polite" hidden></p>
 
         <p class="click-hint">
-          Klik op het Astarte-glas of gebruik de spatiebalk in deze Astarte bier klikker · Dorstige Leden klikken automatisch mee
+          Klik op het Astarte-glas of gebruik spatie · Pak vallende gouden fustjes &amp; bouw je klikreeks op!
         </p>
       </section>
 
@@ -127,7 +148,7 @@
           <div class="bar-bay">
             <div class="bay-head">
               <h3 class="bay-title">Lopende Groupies</h3>
-              <p id="groupie-meta" class="bay-meta tabular">0 actief · Standaard</p>
+              <p id="groupie-meta" class="bay-meta tabular">0 actief · Losse pilsjes</p>
             </div>
             <div id="groupie-lane" class="visual-lane groupie-lane" aria-live="off"></div>
           </div>
@@ -167,6 +188,14 @@
 
             <div class="bar-bay venue-card">
               <div class="bay-head">
+                <h3 class="bay-title">Café Sgt. Peppers</h3>
+                <p id="peppers-meta" class="bay-meta tabular">0 actief</p>
+              </div>
+              <div id="peppers-visual" class="venue-stage peppers-stage"></div>
+            </div>
+
+            <div class="bar-bay venue-card">
+              <div class="bay-head">
                 <h3 class="bay-title">Heel Stratum</h3>
                 <p id="stratum-meta" class="bay-meta tabular">0 actief</p>
               </div>
@@ -179,6 +208,14 @@
                 <p id="bierfabriek-meta" class="bay-meta tabular">0 actief</p>
               </div>
               <div id="bierfabriek-visual" class="venue-stage"></div>
+            </div>
+
+            <div class="bar-bay venue-card">
+              <div class="bay-head">
+                <h3 class="bay-title">Biermerken</h3>
+                <p id="brands-meta" class="bay-meta tabular">0 actief</p>
+              </div>
+              <div id="brands-visual" class="venue-stage"></div>
             </div>
           </div>
         </div>
@@ -201,7 +238,7 @@
 
         <div class="shop-section">
           <div class="shop-section-head">
-            <h3 class="shop-subheading">Personeel &amp; Tap</h3>
+            <h3 class="shop-subheading">Personeel, Kroegen &amp; Merken</h3>
             <div class="qty-switch" role="group" aria-label="Aantal per aankoop">
               <button type="button" class="qty-btn is-active" data-qty="1" aria-pressed="true">1x</button>
               <button type="button" class="qty-btn" data-qty="10" aria-pressed="false">10x</button>
@@ -218,7 +255,7 @@
     <div class="modal-card">
       <h2 id="reset-modal-title" class="modal-title">Spel opnieuw beginnen?</h2>
       <p class="modal-body">
-        Alle getapte biertjes, lopende Groupies, dorstige Leden en Bouwval Tap upgrades worden gewist.
+        Alle getapte biertjes, Groupies, Leden, kroegen, biermerken en upgrades worden gewist.
       </p>
       <div class="modal-actions">
         <button id="reset-cancel" class="action-btn action-btn-muted" type="button">Annuleren</button>
