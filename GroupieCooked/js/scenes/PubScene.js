@@ -2028,14 +2028,19 @@ export class PubScene extends Phaser.Scene {
   }
 
   makeOrder() {
-    const pool = [...this.level.drinks, ...this.level.snacks];
     const min = Math.min(this.level.orderMin ?? 1, this.level.orderSize);
     const count = Phaser.Math.Between(min, this.level.orderSize);
-    const items = Array.from({ length: count }, () => ({ productId: Phaser.Utils.Array.GetRandom(pool), prepared: false, delivered: false }));
-    if (this.levelIndex === 4 && this.level.snacks?.length && !this.firstSnackOrderGiven) {
-      this.firstSnackOrderGiven = true;
-      if (!items.some((item) => PRODUCTS[item.productId].kind === "snack")) {
+    const items = Array.from({ length: count }, () => ({ productId: Phaser.Utils.Array.GetRandom(this.level.drinks), prepared: false, delivered: false }));
+    if (this.level.snacks?.length) {
+      if (this.levelIndex === 4 && !this.firstSnackOrderGiven) {
+        this.firstSnackOrderGiven = true;
         items[items.length - 1].productId = this.level.snacks.includes("frikandel") ? "frikandel" : this.level.snacks[0];
+      } else {
+        const snackChance = this.levelIndex <= 4 ? 0.24 : 0.26;
+        if (Phaser.Math.FloatBetween(0, 1) < snackChance) {
+          const slot = Phaser.Math.Between(0, items.length - 1);
+          items[slot].productId = Phaser.Utils.Array.GetRandom(this.level.snacks);
+        }
       }
     }
     return { items };
@@ -3129,7 +3134,7 @@ export class PubScene extends Phaser.Scene {
       const snackCustomer = arrived.find((c) => c.order?.items?.some((i) => PRODUCTS[i.productId].kind === "snack"));
       if (snackCustomer) {
         this.reactiveTipsShown.snacksIntro = true;
-        this.showMemberTip("Trek in een frikandel! Pak bij Snackbak, bak 4s in de frituur en leg op een bordje!", snackCustomer);
+        this.showMemberTip("Trek in een frikandel! Pak bij Snackbak, bak 10s in de frituur en leg op een bordje!", snackCustomer);
       }
     }
   }
@@ -3719,19 +3724,19 @@ export class PubScene extends Phaser.Scene {
   updateFryer(seconds) {
     if (!this.fryer) return;
     this.fryer.elapsed += seconds;
-    if (this.fryer.elapsed >= 7) {
+    if (this.fryer.elapsed >= 20) {
       this.fryer.state = "burnt";
       if (!this.fryer.burntSoundPlayed) {
         this.fryer.burntSoundPlayed = true;
         soundEffects.playError();
       }
-    } else if (this.fryer.elapsed >= 4) {
+    } else if (this.fryer.elapsed >= 10) {
       this.fryer.state = "ready";
       if (!this.fryer.readySoundPlayed) {
         this.fryer.readySoundPlayed = true;
         soundEffects.playFryerReady();
       }
-      if (this.fryer.elapsed >= 5.2 && !this.fryer.warnedReady) {
+      if (this.fryer.elapsed >= 16 && !this.fryer.warnedReady) {
         this.fryer.warnedReady = true;
         if (this.tutorialEnabled && !this.reactiveTipsShown.fryerWarn) {
           this.reactiveTipsShown.fryerWarn = true;
@@ -3760,8 +3765,13 @@ export class PubScene extends Phaser.Scene {
     this.fryerGraphic.clear();
     this.fryerGraphic.fillStyle(0x140e0d, 0.95);
     this.fryerGraphic.fillRoundedRect(p.x - 29, barY, 58, 12, 4);
-    this.fryerGraphic.fillStyle(this.fryer.state === "burnt" ? 0xe84f3b : this.fryer.state === "ready" ? 0x7cb875 : 0xf4c655);
-    this.fryerGraphic.fillRoundedRect(p.x - 27, barY + 2, 54 * Math.min(this.fryer.elapsed / 7, 1), 8, 3);
+    const barColor = this.fryer.state === "burnt"
+      ? 0xe84f3b
+      : this.fryer.state === "ready"
+        ? (this.fryer.elapsed >= 16 ? 0xf29f3d : 0x7cb875)
+        : 0xf4c655;
+    this.fryerGraphic.fillStyle(barColor);
+    this.fryerGraphic.fillRoundedRect(p.x - 27, barY + 2, 54 * Math.min(this.fryer.elapsed / 20, 1), 8, 3);
     this.fryerLabel?.setPosition(p.x, labelY);
     this.fryerLabel?.setText(this.fryer.state === "burnt" ? "AANGEBAKKEN!" : this.fryer.state === "ready" ? "KLAAR!" : "FRITUREN");
   }
@@ -4488,7 +4498,7 @@ export class PubScene extends Phaser.Scene {
       } else if (this.levelIndex === 4 && this.tutorialEnabled && !this.reactiveTipsShown.snacksIntro
         && customer.order.items.some((i) => PRODUCTS[i.productId].kind === "snack")) {
         this.reactiveTipsShown.snacksIntro = true;
-        this.showMemberTip("Trek in een frikandel! Pak bij Snackbak, bak 4s in de frituur en leg op een bordje!", customer);
+        this.showMemberTip("Trek in een frikandel! Pak bij Snackbak, bak 10s in de frituur en leg op een bordje!", customer);
       }
       return;
     }
@@ -4892,7 +4902,7 @@ export class PubScene extends Phaser.Scene {
         fontFamily: UI_FONT, fontSize: "9px", fontStyle: "bold", color: "#fff2d6", backgroundColor: "#27392e", padding: { x: 4, y: 2 }, resolution: TEXT_RES
       }).setOrigin(0.5).setDepth(901);
       soundEffects.playFryerStart();
-      this.say("De snack zit in de frituur. Haal hem er na 4 seconden uit!");
+      this.say("De snack zit in de frituur. Na 10 seconden klaar (brandt aan bij 20s)!");
       return;
     }
     if (!this.fryer) return this.say("Pak eerst een snack uit de voorraad.");
