@@ -15,6 +15,11 @@ import {
   syncDocumentTitle,
   unlockAllForDev
 } from "../data/upgrades.js";
+import {
+  bindGroupieLeaderboardModal,
+  openGroupieLeaderboardModal,
+  syncGroupieLeaderboardProgress
+} from "../network/astarteLeaderboard.js";
 
 const UI_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 const TEXT_RES = typeof window !== "undefined" ? Math.min(Math.max(window.devicePixelRatio || 2, 2), 3) : 2;
@@ -438,12 +443,22 @@ export class MenuScene extends Phaser.Scene {
   }
 
   bindMenuEdgeControls(unlocked, sjaarsUnlocked) {
+    const leaderboardBtn = document.getElementById("menu-leaderboard-btn");
     const puzzleBadge = document.getElementById("menu-puzzle-badge");
     const devBackBtn = document.getElementById("menu-dev-back-btn");
     const unlockAllBtn = document.getElementById("menu-unlock-all-btn");
     const soundBtn = document.getElementById("menu-sound-btn");
     const resetBtn = document.getElementById("menu-reset-btn");
     const devReturn = isDevReturnActive();
+
+    bindGroupieLeaderboardModal();
+    syncGroupieLeaderboardProgress();
+    if (leaderboardBtn) {
+      leaderboardBtn.onclick = () => {
+        soundEffects.playPop();
+        openGroupieLeaderboardModal();
+      };
+    }
 
     if (puzzleBadge) puzzleBadge.textContent = `PUZZELSTUKJES: ${getPuzzleBank()}`;
     if (devBackBtn) {
@@ -481,7 +496,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   unbindMenuEdgeControls() {
-    ["menu-dev-back-btn", "menu-unlock-all-btn", "menu-sound-btn", "menu-reset-btn"].forEach((id) => {
+    ["menu-leaderboard-btn", "menu-dev-back-btn", "menu-unlock-all-btn", "menu-sound-btn", "menu-reset-btn"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.onclick = null;
     });

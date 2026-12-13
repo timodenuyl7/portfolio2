@@ -12,6 +12,7 @@ import {
   getPuzzleBank,
   getUpgradeLevels,
   isDevReturnActive,
+  isSjaarsUnlocked,
   isSoundMuted,
   saveLevelStars,
   setPlayerRole,
@@ -19,6 +20,11 @@ import {
   syncDocumentTitle,
   unlockSjaarsMode
 } from "../data/upgrades.js";
+import {
+  openGroupieLeaderboardModal,
+  recordGroupieMonthlyLevelWin,
+  syncGroupieLeaderboardProgress
+} from "../network/astarteLeaderboard.js";
 
 const GRID = { columns: 14, rows: 9, tileWidth: 64, tileHeight: 50, originX: 144, originY: 134 };
 const TEXT_RES = typeof window !== "undefined" ? Math.min(Math.max(window.devicePixelRatio || 2, 2), 3) : 2;
@@ -5008,6 +5014,8 @@ export class PubScene extends Phaser.Scene {
       const unlocked = Math.max(this.levelIndex + 1, Number(localStorage.getItem("groupieCookedUnlocked") || 0));
       localStorage.setItem("groupieCookedUnlocked", String(Math.min(LEVELS.length - 1, unlocked)));
     } catch { /* Progress still works for this session if storage is unavailable. */ }
+    recordGroupieMonthlyLevelWin(this.levelIndex, stars, this.pieces, isSjaarsUnlocked());
+    syncGroupieLeaderboardProgress(true);
     const needsTip = stars < 3;
     const cardHeight = needsTip || newlyUnlockedSjaars ? 436 : 384;
     const cardTop = 360 - cardHeight / 2;
@@ -5115,6 +5123,15 @@ export class PubScene extends Phaser.Scene {
       devBtn.on("pointerdown", () => {
         soundEffects.playPop();
         window.location.href = "./dev.html";
+      });
+    } else {
+      const lbBtn = this.add.text(560, btnY + 42, "ASTARTE SCOREBORD BEKIJKEN", {
+        fontFamily: UI_FONT, fontSize: "11px", fontStyle: "bold", color: "#f4c655",
+        backgroundColor: "#140e0d", padding: { x: 10, y: 4 }, resolution: TEXT_RES
+      }).setOrigin(0.5).setDepth(1202).setInteractive({ useHandCursor: true });
+      lbBtn.on("pointerdown", () => {
+        soundEffects.playPop();
+        openGroupieLeaderboardModal();
       });
     }
   }

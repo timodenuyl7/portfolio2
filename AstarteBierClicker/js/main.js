@@ -42,6 +42,20 @@ import {
   renderUpgradeIconSvg,
   renderWhipLidSvg
 } from "./visuals.js";
+import {
+  canLogoutFromGame,
+  fetchBierClickerLeaderboard,
+  getCachedMember,
+  getCurrentLuchtalarmPeriod,
+  isActiveAstarteMember,
+  loginAstarteMember,
+  logoutGameSession,
+  renderLeaderboardRows,
+  resolveMemberSession,
+  submitBierClickerScore,
+  syncMonthlyBierProgress,
+  updateScoreboardDisplayName
+} from "./astarteLeaderboard.js";
 
 const els = {
   clickerPanel: document.getElementById("clicker-panel"),
@@ -94,12 +108,33 @@ const els = {
   resetOpenBtn: document.getElementById("reset-open-btn"),
   resetModal: document.getElementById("reset-modal"),
   resetCancel: document.getElementById("reset-cancel"),
-  resetConfirm: document.getElementById("reset-confirm")
+  resetConfirm: document.getElementById("reset-confirm"),
+  leaderboardOpenBtn: document.getElementById("leaderboard-open-btn"),
+  leaderboardModal: document.getElementById("leaderboard-modal"),
+  leaderboardCloseBtn: document.getElementById("leaderboard-close-btn"),
+  leaderboardMemberBar: document.getElementById("leaderboard-member-bar"),
+  leaderboardMemberName: document.getElementById("leaderboard-member-name"),
+  leaderboardSyncStatus: document.getElementById("leaderboard-sync-status"),
+  leaderboardSyncBtn: document.getElementById("leaderboard-sync-btn"),
+  leaderboardLogoutBtn: document.getElementById("leaderboard-logout-btn"),
+  leaderboardLoginForm: document.getElementById("leaderboard-login-form"),
+  leaderboardEmail: document.getElementById("leaderboard-email"),
+  leaderboardPassword: document.getElementById("leaderboard-password"),
+  leaderboardLoginSubmit: document.getElementById("leaderboard-login-submit"),
+  leaderboardLoginError: document.getElementById("leaderboard-login-error"),
+  leaderboardNotice: document.getElementById("leaderboard-notice"),
+  leaderboardTableWrap: document.getElementById("leaderboard-table-wrap"),
+  leaderboardTbody: document.getElementById("leaderboard-tbody"),
+  leaderboardResetInfo: document.getElementById("leaderboard-reset-info"),
+  leaderboardNameForm: document.getElementById("leaderboard-name-form"),
+  leaderboardNameInput: document.getElementById("leaderboard-name-input"),
+  leaderboardNameSave: document.getElementById("leaderboard-name-save")
 };
 
 let { state } = loadSavedState();
 let lastFrameTime = performance.now();
 let lastPersistTime = Date.now();
+let lastScoreSyncTime = Date.now();
 let lastShopStateKey = "";
 let lastDioramaKey = "";
 let lastGlassTier = "";
@@ -919,9 +954,92 @@ function tick(now) {
   if (wallNow - lastPersistTime >= 5000) {
     lastPersistTime = wallNow;
     persistState(state, wallNow);
+    syncMonthlyBierProgress(state.totalBeers);
+  }
+  if (wallNow - lastScoreSyncTime >= 30000) {
+    lastScoreSyncTime = wallNow;
+    submitBierClickerScore({
+      totalBeers: state.totalBeers,
+      bps: getCurrentTotalBps(),
+      highest89Power: state.highest89Power
+    });
   }
 
   requestAnimationFrame(tick);
+}
+
+function getScoreSnapshot() {
+  return {
+    totalBeers: state.totalBeers,
+    bps: getCurrentTotalBps(),
+    highest89Power: state.highest89Power
+  };
+}
+
+async function refreshLeaderboardModal(syncFirst = false) {
+  els.leaderboardLoginError.hidden = true;
+  els.leaderboardNotice.hidden = true;
+  els.leaderboardMemberBar.hidden = true;
+  els.leaderboardLoginForm.hidden = true;
+  els.leaderboardTableWrap.hidden = true;
+
+  const fallbackReset = getCurrentLuchtalarmPeriod();
+  if (els.leaderboardResetInfo) {
+    els.leaderboardResetInfo.textContent =
+      `Maandscorebord · Reset bij luchtalarm (${fallbackReset.nextResetLabel})`;
+  }
+
+  const { available, member } = await resolveMemberSession();
+  if (!available) {
+    els.leaderboardNotice.textContent =
+      "Het Astarte-scorebord werkt via hgdastarte.nl/AstarteBierClicker voor actieve dispuutsleden. Jouw lokale voortgang op deze browser blijft wel gewoon bewaard.";
+    els.leaderboardNotice.hidden = false;
+    return;
+  }
+
+  if (!member) {
+    els.leaderboardLoginForm.hidden = false;
+    return;
+  }
+
+  if (!isActiveAstarteMember(member)) {
+    els.leaderboardNotice.textContent =
+      `Ingelogd als ${member.displayName} (${member.role}). Het dispuutsscorebord is alleen toegankelijk voor actieve Astarte-leden.`;
+    els.leaderboardNotice.hidden = false;
+    return;
+  }
+
+  els.leaderboardMemberBar.hidden = false;
+  const lichtingTag = member.lichting ? ` · Lichting '${String(member.lichting).slice(-2)}` : "";
+  els.leaderboardMemberName.textContent = `${member.displayName}${lichtingTag}`;
+  els.leaderboardLogoutBtn.hidden = !canLogoutFromGame();
+
+  const monthlyBefore = syncMonthlyBierProgress(state.totalBeers);
+  if (syncFirst) {
+    els.leaderboardSyncStatus.textContent = "Maandscore bijwerken...";
+    const saved = await submitBierClickerScore(getScoreSnapshot(), true);
+    els.leaderboardSyncStatus.textContent = saved
+      ? `Maandscore gesynchroniseerd (${formatBeers(saved.score)} biertjes)`
+      : `Deze maand: ${formatBeers(monthlyBefore.beersThisMonth)} biertjes`;
+  } else {
+    els.leaderboardSyncStatus.textContent = `Deze maand: ${formatBeers(monthlyBefore.beersThisMonth)} biertjes`;
+  }
+
+  try {
+    const data = await fetchBierClickerLeaderboard();
+    if (data?.nextResetLabel && els.leaderboardResetInfo) {
+      els.leaderboardResetInfo.textContent =
+        `Maandscorebord (${data.periodKey}) · Reset bij luchtalarm (${data.nextResetLabel})`;
+    }
+    if (els.leaderboardNameInput && document.activeElement !== els.leaderboardNameInput) {
+      els.leaderboardNameInput.value = data?.myCustomName ?? "";
+    }
+    renderLeaderboardRows(els.leaderboardTbody, data?.entries ?? []);
+    els.leaderboardTableWrap.hidden = false;
+  } catch (err) {
+    els.leaderboardNotice.textContent = err.message || "Scorebord laden mislukt.";
+    els.leaderboardNotice.hidden = false;
+  }
 }
 
 function init() {
@@ -956,11 +1074,79 @@ function init() {
   });
 
   window.addEventListener("keydown", (e) => {
+    if (e.code === "Escape") {
+      if (!els.leaderboardModal.hidden) {
+        els.leaderboardModal.hidden = true;
+        els.leaderboardOpenBtn.focus();
+      } else if (!els.resetModal.hidden) {
+        els.resetModal.hidden = true;
+        els.resetOpenBtn.focus();
+      }
+      return;
+    }
     if (e.code !== "Space" || e.repeat) return;
     const activeTag = document.activeElement?.tagName;
-    if (activeTag === "BUTTON" || activeTag === "INPUT" || !els.resetModal.hidden) return;
+    if (activeTag === "BUTTON" || activeTag === "INPUT" || !els.resetModal.hidden || !els.leaderboardModal.hidden) return;
     e.preventDefault();
     performManualClick();
+  });
+
+  els.leaderboardOpenBtn?.addEventListener("click", () => {
+    els.leaderboardModal.hidden = false;
+    refreshLeaderboardModal(true);
+  });
+
+  els.leaderboardCloseBtn?.addEventListener("click", () => {
+    els.leaderboardModal.hidden = true;
+    els.leaderboardOpenBtn?.focus();
+  });
+
+  els.leaderboardModal?.addEventListener("click", (e) => {
+    if (e.target === els.leaderboardModal) {
+      els.leaderboardModal.hidden = true;
+    }
+  });
+
+  els.leaderboardSyncBtn?.addEventListener("click", async () => {
+    els.leaderboardSyncBtn.disabled = true;
+    await refreshLeaderboardModal(true);
+    els.leaderboardSyncBtn.disabled = false;
+  });
+
+  els.leaderboardLogoutBtn?.addEventListener("click", () => {
+    logoutGameSession();
+    refreshLeaderboardModal(false);
+  });
+
+  els.leaderboardNameForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!els.leaderboardNameSave) return;
+    els.leaderboardNameSave.disabled = true;
+    try {
+      await updateScoreboardDisplayName(els.leaderboardNameInput?.value ?? "");
+      await refreshLeaderboardModal(false);
+      els.leaderboardSyncStatus.textContent = "Scorebordnaam bijgewerkt!";
+    } catch (err) {
+      els.leaderboardSyncStatus.textContent = err.message || "Naam opslaan mislukt.";
+    } finally {
+      els.leaderboardNameSave.disabled = false;
+    }
+  });
+
+  els.leaderboardLoginForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    els.leaderboardLoginError.hidden = true;
+    els.leaderboardLoginSubmit.disabled = true;
+    try {
+      await loginAstarteMember(els.leaderboardEmail.value, els.leaderboardPassword.value);
+      els.leaderboardPassword.value = "";
+      await refreshLeaderboardModal(true);
+    } catch (err) {
+      els.leaderboardLoginError.textContent = err.message || "Onjuist e-mailadres of wachtwoord.";
+      els.leaderboardLoginError.hidden = false;
+    } finally {
+      els.leaderboardLoginSubmit.disabled = false;
+    }
   });
 
   els.soundToggle.addEventListener("click", () => {
@@ -1002,16 +1188,25 @@ function init() {
     syncAll(true);
   });
 
-  window.addEventListener("pagehide", () => persistState(state));
+  window.addEventListener("pagehide", () => {
+    persistState(state);
+    if (getCachedMember()) submitBierClickerScore(getScoreSnapshot());
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       persistState(state);
+      if (getCachedMember()) submitBierClickerScore(getScoreSnapshot());
     } else {
       lastFrameTime = performance.now();
     }
   });
 
   syncAll(true);
+  resolveMemberSession().then(({ available, member }) => {
+    if (available && isActiveAstarteMember(member)) {
+      submitBierClickerScore(getScoreSnapshot());
+    }
+  });
   requestAnimationFrame(tick);
 }
 

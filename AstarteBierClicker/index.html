@@ -66,6 +66,9 @@
     </div>
     <p class="topbar-subtitle">Het Goddelijke Dispuut Astarte · De GroupieBar · Eindhoven</p>
     <div class="topbar-actions">
+      <button id="leaderboard-open-btn" class="action-btn action-btn-gold" type="button">
+        Scorebord
+      </button>
       <button id="sound-toggle" class="action-btn" type="button" aria-pressed="false">
         Geluid: Aan
       </button>
@@ -260,6 +263,62 @@
       <div class="modal-actions">
         <button id="reset-cancel" class="action-btn action-btn-muted" type="button">Annuleren</button>
         <button id="reset-confirm" class="action-btn action-btn-danger" type="button">Ja, reset alles</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="leaderboard-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="leaderboard-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="lb-modal-head">
+        <div>
+          <p class="eyebrow">Alleen Astarte-leden</p>
+          <h2 id="leaderboard-modal-title" class="modal-title">Dispuutsscorebord</h2>
+          <p id="leaderboard-reset-info" class="lb-reset-info">Reset elke 1e maandag om 12:00 (luchtalarm)</p>
+        </div>
+        <button id="leaderboard-close-btn" class="action-btn action-btn-muted" type="button">Sluiten</button>
+      </div>
+
+      <div id="leaderboard-member-bar" class="lb-member-bar" hidden>
+        <div class="lb-member-info">
+          <span id="leaderboard-member-name" class="lb-member-name"></span>
+          <span id="leaderboard-sync-status" class="lb-sync-status"></span>
+        </div>
+        <div class="lb-member-actions">
+          <button id="leaderboard-sync-btn" class="action-btn action-btn-gold" type="button">Score opslaan</button>
+          <button id="leaderboard-logout-btn" class="action-btn action-btn-muted" type="button" hidden>Uitloggen</button>
+        </div>
+        <form id="leaderboard-name-form" class="lb-name-form">
+          <input id="leaderboard-name-input" class="lb-input lb-input-sm" type="text" maxlength="24" placeholder="Scorebordnaam aanpassen (leeg = standaard)" />
+          <button id="leaderboard-name-save" class="action-btn action-btn-muted" type="submit">Naam opslaan</button>
+        </form>
+      </div>
+
+      <form id="leaderboard-login-form" class="lb-login-form" hidden>
+        <p class="lb-login-copy">
+          Log in met jouw account van het Astarte Ledensysteem (hgdastarte.nl) om het scorebord te bekijken en je biertjes op te slaan.
+        </p>
+        <div class="lb-login-fields">
+          <input id="leaderboard-email" class="lb-input" type="email" autocomplete="email" placeholder="E-mailadres (ledensysteem)" required />
+          <input id="leaderboard-password" class="lb-input" type="password" autocomplete="current-password" placeholder="Wachtwoord" required />
+          <button id="leaderboard-login-submit" class="action-btn action-btn-gold" type="submit">Inloggen</button>
+        </div>
+        <p id="leaderboard-login-error" class="lb-error" hidden></p>
+      </form>
+
+      <p id="leaderboard-notice" class="lb-notice" hidden></p>
+
+      <div id="leaderboard-table-wrap" class="lb-table-wrap" hidden>
+        <table class="lb-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Lid</th>
+              <th>Lichting</th>
+              <th class="lb-score-col">Deze maand</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-tbody"></tbody>
+        </table>
       </div>
     </div>
   </div>

@@ -98,6 +98,7 @@
     </div>
     <div id="menu-edge-right" class="menu-edge menu-edge-right">
       <div class="menu-edge-top menu-edge-top-right">
+        <button id="menu-leaderboard-btn" class="menu-edge-btn is-gold" type="button">SCOREBORD</button>
         <button id="menu-sound-btn" class="menu-edge-btn is-sound" type="button">GELUID: UIT</button>
         <button id="menu-reset-btn" class="menu-edge-btn is-crimson" type="button" hidden>RESET PROGRESSIE</button>
       </div>
@@ -167,6 +168,62 @@
       </aside>
     </div>
     <p class="game-caption">1 speler: WASD/pijltjes + spatie <span>·</span> 2 spelers: WASD + spatie / pijltjes + Enter <span>·</span> Esc pauze</p>
+    <div id="gc-leaderboard-modal" class="gc-lb-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="gc-lb-title">
+      <div class="gc-lb-card">
+        <div class="gc-lb-head">
+          <div>
+            <p class="gc-lb-eyebrow">ALLEEN ASTARTE-LEDEN</p>
+            <h2 id="gc-lb-title" class="gc-lb-title">Dispuutsscorebord</h2>
+            <p id="gc-lb-reset-info" class="gc-lb-reset-info">Reset elke 1e maandag om 12:00 (luchtalarm)</p>
+          </div>
+          <button id="gc-lb-close-btn" class="gc-lb-btn" type="button">SLUITEN</button>
+        </div>
+
+        <div id="gc-lb-member-bar" class="gc-lb-member-bar" hidden>
+          <div class="gc-lb-member-info">
+            <span id="gc-lb-member-name" class="gc-lb-member-name"></span>
+            <span id="gc-lb-sync-status" class="gc-lb-sync-status"></span>
+          </div>
+          <div class="gc-lb-member-actions">
+            <button id="gc-lb-sync-btn" class="gc-lb-btn is-gold" type="button">OPSLAAN</button>
+            <button id="gc-lb-logout-btn" class="gc-lb-btn" type="button" hidden>UITLOGGEN</button>
+          </div>
+          <form id="gc-lb-name-form" class="gc-lb-name-form">
+            <input id="gc-lb-name-input" class="gc-lb-input gc-lb-input-sm" type="text" maxlength="24" placeholder="Scorebordnaam aanpassen (leeg = standaard)" />
+            <button id="gc-lb-name-save" class="gc-lb-btn" type="submit">NAAM OPSLAAN</button>
+          </form>
+        </div>
+
+        <form id="gc-lb-login-form" class="gc-lb-login-form" hidden>
+          <p class="gc-lb-copy">
+            Log in met jouw account van het Astarte Ledensysteem (hgdastarte.nl) om het scorebord te zien en je sterren op te slaan.
+          </p>
+          <div class="gc-lb-login-fields">
+            <input id="gc-lb-email" class="gc-lb-input" type="email" autocomplete="email" placeholder="E-mailadres (ledensysteem)" required />
+            <input id="gc-lb-password" class="gc-lb-input" type="password" autocomplete="current-password" placeholder="Wachtwoord" required />
+            <button id="gc-lb-login-submit" class="gc-lb-btn is-gold" type="submit">INLOGGEN</button>
+          </div>
+          <p id="gc-lb-login-error" class="gc-lb-error" hidden></p>
+        </form>
+
+        <p id="gc-lb-notice" class="gc-lb-notice" hidden></p>
+
+        <div id="gc-lb-table-wrap" class="gc-lb-table-wrap" hidden>
+          <table class="gc-lb-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Lid</th>
+                <th>Lichting</th>
+                <th>Deze maand</th>
+                <th class="gc-lb-score-col">Score</th>
+              </tr>
+            </thead>
+            <tbody id="gc-lb-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js" crossorigin="anonymous"></script>
   <script type="module" src="js/main.js"></script>

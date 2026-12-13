@@ -1,0 +1,42 @@
+# Toevoegen aan /opt/stack/Caddyfile (boven het laatste algemene `handle`-blok!)
+# Vergeet ook niet in /opt/stack/docker-compose.yml bij de `caddy` service de volume toe te voegen:
+#   - /srv/timo-site:/srv/timo-site:ro
+
+hgdastarte.nl, www.hgdastarte.nl {
+	handle /api/* {
+		reverse_proxy members-api:3000
+	}
+
+	handle_path /files/* {
+		root * /srv/media
+		file_server
+	}
+
+	# Vriendelijke redirects voor korte game-URL's
+	@groupie_short path_regexp ^/groupiecooked/?$
+	redir @groupie_short /GroupieCooked/ 301
+
+	@clicker_short path_regexp ^/astarte-?bier-?(?:clicker|kliker|klikker)/?$
+	redir @clicker_short /AstarteBierClicker/ 301
+
+	# Serveer alleen de twee games vanuit /srv/timo-site
+	handle /GroupieCooked* {
+		root * /srv/timo-site
+		encode zstd gzip
+		file_server
+	}
+
+	handle /AstarteBierClicker* {
+		root * /srv/timo-site
+		encode zstd gzip
+		file_server
+	}
+
+	# Bestaande Ledensysteem SPA blijft precies zoals hij was
+	handle {
+		root * /srv/members-app
+		encode zstd gzip
+		try_files {path} /index.html
+		file_server
+	}
+}
