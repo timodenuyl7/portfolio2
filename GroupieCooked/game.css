@@ -298,6 +298,15 @@ body[data-device-mode="phone"][data-phone-controls="active"] .phone-controls {
 }
 .phone-feedback-chip.is-success { color: #a8d58a; border-color: rgba(168, 213, 138, 0.7); }
 .phone-feedback-chip.is-error { color: #ff8b79; border-color: rgba(255, 139, 121, 0.7); }
+.phone-feedback-chip.is-spotlight {
+  border-color: #f4c655;
+  color: #fff5d6;
+  animation: phoneTipPulse 0.7s ease-in-out 3;
+}
+@keyframes phoneTipPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(244, 198, 85, 0); transform: scale(1); }
+  50% { box-shadow: 0 0 12px 3px rgba(244, 198, 85, 0.75); transform: scale(1.06); }
+}
 .phone-tutorial-card {
   display: flex;
   flex-direction: column;

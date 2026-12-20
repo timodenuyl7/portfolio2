@@ -237,6 +237,12 @@ export class PubScene extends Phaser.Scene {
     this.latePenaltiesCount = 0;
     this.spoiledBeersCount = 0;
     this.sjaarsIntroDismissTimer = null;
+    this.introActive = false;
+    this.introClosing = false;
+    this.introShade = null;
+    this.introContainer = null;
+    this.introData = null;
+    this.feedbackSpotlightTime = 0;
     this.phoneDanceHeld = false;
     this.dancePointerId = null;
   }
@@ -279,6 +285,16 @@ export class PubScene extends Phaser.Scene {
     this.virtualStick = { x: 0, y: 0 };
     this.createTouchControls();
     this.keyDownHandler = (event) => {
+      if (this.introActive) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          this.dismissLevelIntro(true);
+        } else if (event.code === "Space" || event.code === "Enter") {
+          event.preventDefault();
+          this.dismissLevelIntro(false);
+        }
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
         this.togglePause();
@@ -303,6 +319,13 @@ export class PubScene extends Phaser.Scene {
     this.events.once("shutdown", () => {
       document.removeEventListener("keydown", this.keyDownHandler);
       document.removeEventListener("keyup", this.keyUpHandler);
+      this.introShade?.destroy();
+      this.introContainer?.destroy();
+      this.introShade = null;
+      this.introContainer = null;
+      this.introActive = false;
+      this.introClosing = false;
+      this.phoneDom?.feedback?.classList.remove("is-spotlight");
       delete document.body.dataset.phonePub;
       delete document.body.dataset.phoneControls;
     });
@@ -310,6 +333,7 @@ export class PubScene extends Phaser.Scene {
     this.fryerGraphic = this.add.graphics().setDepth(900);
     this.effectsGraphic = this.add.graphics().setDepth(920);
     this.scene.bringToTop();
+    this.maybeShowLevelIntro();
   }
 
   createTouchControls() {
@@ -2311,17 +2335,22 @@ export class PubScene extends Phaser.Scene {
     this.drawPuzzle();
   }
 
-  syncFloatingBannerFrame(graphic, textObj, borderColor = 0xe84f3b) {
+  syncFloatingBannerFrame(graphic, textObj, borderColor = 0xe84f3b, spotlight = false) {
     if (!graphic) return;
     graphic.clear();
     if (!textObj || !textObj.visible || !textObj.text) return;
     const b = textObj.getBounds();
     if (b.width <= 0 || b.height <= 0) return;
-    graphic.fillStyle(borderColor, 0.16);
+    if (spotlight) {
+      const pulse = 0.24 + Math.sin(performance.now() / 110) * 0.12;
+      graphic.fillStyle(0xf4c655, pulse);
+      graphic.fillRoundedRect(b.x - 8, b.y - 8, b.width + 16, b.height + 16, 12);
+    }
+    graphic.fillStyle(spotlight ? 0xf4c655 : borderColor, spotlight ? 0.28 : 0.16);
     graphic.fillRoundedRect(b.x - 4, b.y - 4, b.width + 8, b.height + 8, 9);
     graphic.fillStyle(0x160f0e, 0.96);
     graphic.fillRoundedRect(b.x - 1, b.y - 1, b.width + 2, b.height + 2, 7);
-    graphic.lineStyle(1.5, borderColor, 0.92);
+    graphic.lineStyle(spotlight ? 2.4 : 1.5, spotlight ? 0xf4c655 : borderColor, 0.96);
     graphic.strokeRoundedRect(b.x - 1, b.y - 1, b.width + 2, b.height + 2, 7);
   }
 
@@ -2374,6 +2403,261 @@ export class PubScene extends Phaser.Scene {
   finishTutorial() {
     this.tutorialActive = false;
     this.phoneTutorialMessage = "";
+  }
+
+  getLevelIntroData() {
+    if (!this.tutorialEnabled || this.levelIndex > 2) return null;
+    const actionKey = this.isPhoneHud ? "BEDIEN" : this.playerCount === 2 ? "Spatie / Enter" : "Spatie";
+    const pushKey = this.isPhoneHud ? "DUW" : this.playerCount === 2 ? "E / /" : "E";
+    const goal = this.level.goal;
+    const whereTips = this.isPhoneHud
+      ? "Tips verschijnen tijdens het spelen rechts in het meldingsvak."
+      : "Tijdens het spelen zie je onderin steeds wat je volgende stap is.";
+
+    if (this.levelIndex === 0) {
+      if (this.isSjaars) {
+        return {
+          eyebrow: "LEVEL 1 · BASIS & DOEL",
+          title: "Pils & praat",
+          lines: [
+            `Doel: vul de puzzel rechtsboven tot ${goal} stukken — dan is het level gehaald!`,
+            `Basis: pak een pilsenerglas, tap pils en zet het op de bar voor je Groupie.`,
+            whereTips
+          ],
+          primaryLabel: "BEGREPEN",
+          landingTip: `TIP: Tap pils en zet het klaar voor je Groupie · ${goal} puzzelstukken = level gehaald!`
+        };
+      }
+      return {
+        eyebrow: "LEVEL 1 · BASIS & DOEL",
+        title: "Pils & praat",
+        lines: [
+          `Doel: vul de puzzel rechtsboven tot ${goal} stukken — dan is het level gehaald!`,
+          `Basis: bestelling opnemen → glas pakken → pils tappen → serveren (${actionKey}).`,
+          whereTips
+        ],
+        primaryLabel: "BEGREPEN",
+        landingTip: `TIP: Loop naar een Lid en druk op ${actionKey} · ${goal} puzzelstukken = level gehaald!`
+      };
+    }
+
+    if (this.levelIndex === 1) {
+      if (this.isSjaars) {
+        return {
+          eyebrow: "LEVEL 2 · HAPPY HOUR TIPS",
+          title: "Grote ronden & tempo",
+          lines: [
+            `Doel: opnieuw ${goal} puzzelstukken halen (te laat of dood bier kost -0,5 stukje).`,
+            `Tip 1: Leden bestellen grote ronden — tap vast extra pils klaar op de bar!`,
+            `Tip 2: Gooi dood bier op tijd in de afvalbak. ${whereTips}`
+          ],
+          primaryLabel: "STARTEN",
+          landingTip: `TIP: Tap vast extra pils vooruit op de bar · ${goal} puzzelstukken = gehaald!`
+        };
+      }
+      return {
+        eyebrow: "LEVEL 2 · HAPPY HOUR TIPS",
+        title: "Grote ronden & het bierblad",
+        lines: [
+          `Doel: opnieuw ${goal} puzzelstukken halen (te laat of dood bier kost -0,5 stukje).`,
+          `Tip 1: Leden vragen 3–4 biertjes tegelijk. Pak het bierblad achter de bar!`,
+          `Tip 2: Neem eerst meerdere bonnen op voordat je gaat tappen. ${whereTips}`
+        ],
+        primaryLabel: "STARTEN",
+        landingTip: `TIP: Pak het bierblad achter de bar (3–4 pilsjes tegelijk) · ${goal} stukken = gehaald!`
+      };
+    }
+
+    return {
+      eyebrow: "LEVEL 3 · SPECIAALBIER TIPS",
+      title: "Vier glazen & drukte aan de bar",
+      lines: [
+        `Doel: ${goal} puzzelstukken halen. Let op het glas boven het hoofd van elk Lid.`,
+        `Tip 1: Elke tap hoort bij zijn eigen glas (pils, blond, weizen of tripel).`,
+        `Tip 2: Staat een Lid in de weg voor de bar? Duw opzij met ${pushKey}!`
+      ],
+      primaryLabel: "STARTEN",
+      landingTip: `TIP: Let op het glas boven elk hoofd · duw Leden bij de bar opzij met ${pushKey}!`
+    };
+  }
+
+  maybeShowLevelIntro() {
+    const data = this.getLevelIntroData();
+    if (!data) return;
+    this.introData = data;
+    this.introActive = true;
+    this.introClosing = false;
+    this.paused = true;
+
+    const cardX = 560;
+    const cardY = this.isPhoneHud ? 336 : 332;
+    const cardW = this.isPhoneHud ? 580 : 620;
+    const cardH = this.isPhoneHud ? 286 : 318;
+
+    this.introShade = this.add.rectangle(560, 360, 1120, 720, 0x0b0807, 0.72)
+      .setDepth(1150)
+      .setInteractive();
+
+    const container = this.add.container(cardX, cardY).setDepth(1151);
+    this.introContainer = container;
+
+    const bg = this.add.graphics();
+    bg.fillStyle(0xe84f3b, 0.16);
+    bg.fillRoundedRect(-cardW / 2 - 5, -cardH / 2 - 5, cardW + 10, cardH + 10, 14);
+    bg.fillStyle(0x160f0e, 0.98);
+    bg.fillRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 11);
+    bg.lineStyle(2, 0xe84f3b, 0.95);
+    bg.strokeRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 11);
+    bg.lineStyle(1, 0xf4c655, 0.42);
+    bg.strokeRoundedRect(-cardW / 2 + 8, -cardH / 2 + 8, cardW - 16, cardH - 16, 7);
+    container.add(bg);
+
+    const eyebrow = this.add.text(0, -cardH / 2 + 34, data.eyebrow, {
+      fontFamily: UI_FONT, fontSize: this.isPhoneHud ? "11px" : "12px", fontStyle: "bold",
+      color: "#f4c655", letterSpacing: 2, resolution: TEXT_RES
+    }).setOrigin(0.5);
+    container.add(eyebrow);
+
+    const title = this.add.text(0, -cardH / 2 + 68, data.title, {
+      fontFamily: "Georgia, serif", fontSize: this.isPhoneHud ? "25px" : "29px",
+      color: "#fff5e4", resolution: TEXT_RES
+    }).setOrigin(0.5);
+    container.add(title);
+
+    const boxW = cardW - 56;
+    const boxY = -cardH / 2 + 98;
+    const boxH = this.isPhoneHud ? 108 : 124;
+    const listBg = this.add.graphics();
+    listBg.fillStyle(0x231715, 0.95);
+    listBg.fillRoundedRect(-boxW / 2, boxY, boxW, boxH, 8);
+    listBg.lineStyle(1, 0xd6a64c, 0.55);
+    listBg.strokeRoundedRect(-boxW / 2, boxY, boxW, boxH, 8);
+    container.add(listBg);
+
+    const bodyText = data.lines.map((line) => `• ${line}`).join("\n");
+    const body = this.add.text(0, boxY + boxH / 2, bodyText, {
+      fontFamily: UI_FONT,
+      fontSize: this.isPhoneHud ? "12.5px" : "13.5px",
+      fontStyle: "bold",
+      color: "#f5eadb",
+      align: "center",
+      lineSpacing: this.isPhoneHud ? 6 : 8,
+      wordWrap: { width: boxW - 36 },
+      resolution: TEXT_RES
+    }).setOrigin(0.5);
+    container.add(body);
+
+    const btnY = cardH / 2 - (this.isPhoneHud ? 40 : 44);
+    const skipBtn = this.add.rectangle(-108, btnY, 174, 40, 0x241715)
+      .setStrokeStyle(1.4, 0xd6a64c, 0.85)
+      .setInteractive({ useHandCursor: true });
+    const skipLabel = this.add.text(-108, btnY, "OVERSLAAN", {
+      fontFamily: UI_FONT, fontSize: "12px", fontStyle: "bold", color: "#e6d8ca", letterSpacing: 1, resolution: TEXT_RES
+    }).setOrigin(0.5);
+    skipBtn.on("pointerdown", () => this.dismissLevelIntro(true));
+
+    const startBtn = this.add.rectangle(108, btnY, 196, 40, 0x8e1916)
+      .setStrokeStyle(1.8, 0xf4c655)
+      .setInteractive({ useHandCursor: true });
+    const startLabel = this.add.text(108, btnY, data.primaryLabel, {
+      fontFamily: UI_FONT, fontSize: "12.5px", fontStyle: "bold", color: "#fff5df", letterSpacing: 1, resolution: TEXT_RES
+    }).setOrigin(0.5);
+    startBtn.on("pointerdown", () => this.dismissLevelIntro(false));
+
+    container.add([skipBtn, skipLabel, startBtn, startLabel]);
+
+    if (!this.isPhoneHud) {
+      const hintFoot = this.add.text(0, cardH / 2 - 14, "SPATIE / ENTER = DOORGAAN  ·  ESC = OVERSLAAN", {
+        fontFamily: UI_FONT, fontSize: "9.5px", fontStyle: "bold", color: "#a8988a", letterSpacing: 0.8, resolution: TEXT_RES
+      }).setOrigin(0.5);
+      container.add(hintFoot);
+    }
+
+    container.setScale(0.94).setAlpha(0);
+    this.tweens.add({
+      targets: container,
+      scale: 1,
+      alpha: 1,
+      duration: 240,
+      ease: "Back.easeOut"
+    });
+  }
+
+  dismissLevelIntro(skipped = false) {
+    if (!this.introActive || this.introClosing) return;
+    this.introClosing = true;
+    const landingTip = this.introData?.landingTip || this.feedback;
+
+    this.feedback = landingTip;
+    this.feedbackTone = "neutral";
+    this.feedbackTime = 9.0;
+    this.feedbackSpotlightTime = 2.6;
+
+    if (!this.isPhoneHud && this.feedbackText) {
+      this.feedbackText.setColor("#ffe6a3");
+      this.feedbackText.setText(landingTip);
+      this.feedbackText.setVisible(true);
+      this.syncFloatingBannerFrame(this.feedbackBoxGraphic, this.feedbackText, 0xf4c655, true);
+    } else if (this.isPhoneHud) {
+      this.syncPhoneHud(true);
+      const chip = this.phoneDom?.feedback;
+      if (chip) {
+        chip.classList.remove("is-spotlight");
+        void chip.offsetWidth;
+        chip.classList.add("is-spotlight");
+        window.setTimeout(() => chip.classList.remove("is-spotlight"), 2300);
+      }
+    }
+
+    soundEffects.playPop();
+
+    const targetX = this.isPhoneHud ? 948 : 560;
+    const targetY = this.isPhoneHud ? 268 : 634;
+
+    if (this.introShade) {
+      this.tweens.add({
+        targets: this.introShade,
+        alpha: 0,
+        duration: 460,
+        ease: "Cubic.easeOut"
+      });
+    }
+
+    if (this.introContainer) {
+      this.tweens.add({
+        targets: this.introContainer,
+        x: targetX,
+        y: targetY,
+        scaleX: 0.24,
+        scaleY: 0.08,
+        alpha: 0.12,
+        duration: skipped ? 420 : 540,
+        ease: "Cubic.easeInOut",
+        onComplete: () => {
+          this.introShade?.destroy();
+          this.introContainer?.destroy();
+          this.introShade = null;
+          this.introContainer = null;
+          this.introActive = false;
+          this.introClosing = false;
+          this.paused = false;
+          if (!this.isPhoneHud && this.feedbackText) {
+            this.tweens.killTweensOf(this.feedbackText);
+            this.feedbackText.setScale(1.14);
+            this.tweens.add({
+              targets: this.feedbackText,
+              scale: 1,
+              duration: 280,
+              ease: "Back.easeOut"
+            });
+          }
+        }
+      });
+    } else {
+      this.introActive = false;
+      this.introClosing = false;
+      this.paused = false;
+    }
   }
 
   drawSelectedOrderHighlight() {
@@ -3971,10 +4255,18 @@ export class PubScene extends Phaser.Scene {
     this.drawOrderMats();
     this.drawSelectedOrderHighlight();
     this.feedbackTime = Math.max(0, this.feedbackTime - deltaSeconds);
+    this.feedbackSpotlightTime = Math.max(0, (this.feedbackSpotlightTime ?? 0) - deltaSeconds);
+    const isSpotlight = this.feedbackTime > 0 && this.feedbackSpotlightTime > 0;
     this.feedbackText?.setVisible(this.feedbackTime > 0);
     this.feedbackText?.setText(this.feedbackTime > 0 ? this.feedback : "");
-    const feedbackBorder = this.feedbackTone === "error" ? 0xe84f3b : this.feedbackTone === "success" ? 0xf4c655 : 0xe84f3b;
-    this.syncFloatingBannerFrame(this.feedbackBoxGraphic, this.feedbackText, feedbackBorder);
+    const feedbackBorder = isSpotlight
+      ? 0xf4c655
+      : this.feedbackTone === "error"
+        ? 0xe84f3b
+        : this.feedbackTone === "success"
+          ? 0xf4c655
+          : 0xe84f3b;
+    this.syncFloatingBannerFrame(this.feedbackBoxGraphic, this.feedbackText, feedbackBorder, isSpotlight);
     this.drawPuzzle();
     if (this.isPhoneHud) this.syncPhoneHud();
   }
@@ -5026,8 +5318,10 @@ export class PubScene extends Phaser.Scene {
     } catch { /* Progress still works for this session if storage is unavailable. */ }
     recordGroupieMonthlyLevelWin(this.levelIndex, stars, this.pieces, isSjaarsUnlocked());
     syncGroupieLeaderboardProgress(true);
+    const hasNext = this.levelIndex < LEVELS.length - 1;
+    const prioritizeShop = this.levelIndex === 0 && hasNext;
     const needsTip = stars < 3;
-    const cardHeight = needsTip || newlyUnlockedSjaars ? 436 : 384;
+    const cardHeight = (needsTip || newlyUnlockedSjaars ? 436 : 384) + (prioritizeShop ? 28 : 0);
     const cardTop = 360 - cardHeight / 2;
     const g = this.add.graphics().setDepth(1200);
     g.fillStyle(0x0c0908, 0.9);
@@ -5081,15 +5375,16 @@ export class PubScene extends Phaser.Scene {
       }).setOrigin(0.5).setDepth(1201);
     }
 
-    const hasNext = this.levelIndex < LEVELS.length - 1;
     const devReturn = isDevReturnActive();
     const btnY = cardTop + cardHeight - 74;
-    const shopBtn = this.add.rectangle(445, btnY, 205, 46, 0x261412)
-      .setStrokeStyle(1.5, 0xd6a64c).setDepth(1201).setInteractive({ useHandCursor: true });
-    this.add.text(445, btnY, "PUZZELWINKEL", {
-      fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#f4c655", letterSpacing: 1, resolution: TEXT_RES
-    }).setOrigin(0.5).setDepth(1202);
-    shopBtn.on("pointerdown", () => {
+
+    if (prioritizeShop) {
+      this.add.text(560, btnY - 38, "Tip: besteed je 20 puzzelstukjes aan upgrades in de Puzzelwinkel!", {
+        fontFamily: UI_FONT, fontSize: "11.5px", fontStyle: "bold", color: "#f4c655", align: "center", resolution: TEXT_RES
+      }).setOrigin(0.5).setDepth(1202);
+    }
+
+    const openShop = () => {
       soundEffects.playPop();
       this.scene.start("shop", {
         level: hasNext ? this.levelIndex + 1 : this.levelIndex,
@@ -5099,15 +5394,9 @@ export class PubScene extends Phaser.Scene {
         role: nextRole,
         returnTo: hasNext ? "nextLevel" : "menu"
       });
-    });
+    };
 
-    const nextLabel = hasNext ? "VOLGEND LEVEL" : (devReturn ? "TERUG NAAR DEV" : "TERUG NAAR MENU");
-    const button = this.add.rectangle(675, btnY, 205, 46, 0x8e1916)
-      .setStrokeStyle(1.8, 0xe84f3b).setDepth(1201).setInteractive({ useHandCursor: true });
-    this.add.text(675, btnY, nextLabel, {
-      fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: "#fff5df", letterSpacing: 1, resolution: TEXT_RES
-    }).setOrigin(0.5).setDepth(1202);
-    button.on("pointerdown", () => {
+    const goNext = () => {
       soundEffects.playPop();
       if (hasNext) {
         const nextIndex = this.levelIndex + 1;
@@ -5123,7 +5412,45 @@ export class PubScene extends Phaser.Scene {
       } else {
         this.scene.start("menu", { role: nextRole });
       }
-    });
+    };
+
+    const nextLabel = hasNext ? "VOLGEND LEVEL" : (devReturn ? "TERUG NAAR DEV" : "TERUG NAAR MENU");
+    const shopLabel = prioritizeShop ? "PUZZELWINKEL →" : "PUZZELWINKEL";
+
+    const leftConfig = prioritizeShop
+      ? { label: nextLabel, fill: 0x261412, stroke: 0x8f7769, strokeW: 1.4, color: "#d8c8ba", onClick: goNext }
+      : { label: shopLabel, fill: 0x261412, stroke: 0xd6a64c, strokeW: 1.5, color: "#f4c655", onClick: openShop };
+    const rightConfig = prioritizeShop
+      ? { label: shopLabel, fill: 0x8e1916, stroke: 0xf4c655, strokeW: 2, color: "#fff5df", onClick: openShop, glow: true }
+      : { label: nextLabel, fill: 0x8e1916, stroke: 0xe84f3b, strokeW: 1.8, color: "#fff5df", onClick: goNext, glow: false };
+
+    if (rightConfig.glow) {
+      const glowRect = this.add.rectangle(675, btnY, 219, 56, 0xf4c655, 0.2).setDepth(1200);
+      this.tweens.add({
+        targets: glowRect,
+        alpha: 0.45,
+        scaleX: 1.03,
+        scaleY: 1.08,
+        duration: 750,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut"
+      });
+    }
+
+    const leftBtn = this.add.rectangle(445, btnY, 205, 46, leftConfig.fill)
+      .setStrokeStyle(leftConfig.strokeW, leftConfig.stroke).setDepth(1201).setInteractive({ useHandCursor: true });
+    this.add.text(445, btnY, leftConfig.label, {
+      fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: leftConfig.color, letterSpacing: 1, resolution: TEXT_RES
+    }).setOrigin(0.5).setDepth(1202);
+    leftBtn.on("pointerdown", leftConfig.onClick);
+
+    const rightBtn = this.add.rectangle(675, btnY, 205, 46, rightConfig.fill)
+      .setStrokeStyle(rightConfig.strokeW, rightConfig.stroke).setDepth(1201).setInteractive({ useHandCursor: true });
+    this.add.text(675, btnY, rightConfig.label, {
+      fontFamily: UI_FONT, fontSize: "13px", fontStyle: "bold", color: rightConfig.color, letterSpacing: 1, resolution: TEXT_RES
+    }).setOrigin(0.5).setDepth(1202);
+    rightBtn.on("pointerdown", rightConfig.onClick);
 
     if (devReturn && hasNext) {
       const devBtn = this.add.text(560, btnY + 42, "TERUG NAAR DEV DASHBOARD", {
@@ -5147,7 +5474,7 @@ export class PubScene extends Phaser.Scene {
   }
 
   togglePause() {
-    if (this.completed) return;
+    if (this.completed || this.introActive) return;
     this.paused = !this.paused;
     if (this.paused) {
       delete document.body.dataset.phoneControls;
